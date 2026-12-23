@@ -79,6 +79,8 @@ extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, v
 #define WEB_CACHE_INTERVAL          86400                   ///< cache interval for browser [s] 86400s = 24h. Only icons, HTML and CSS are checked with ETag every time
 #define WEB_PHOTO_COPY_TIMEOUT      2000                    ///< maximum waiting for the copy of the photo for the web server, during capture of the photo [ms]
 #define WEB_APPLY_CFG_DELAY         500                     ///< apply WiFi cfg or restart MCU after the web response is sent [ms]
+#define WEB_WRITE_HEADER_NAME       "X-Requested-With"      ///< header sent by the camera page with every request that changes the camera (CSRF protection)
+#define WEB_WRITE_HEADER_VALUE      "XMLHttpRequest"        ///< value of WEB_WRITE_HEADER_NAME
 
 /* ------------- THERMAL PROTECTION  ------------*/
 /* the XIAO ESP32-S3 inside the heated chamber of a printer can overheat */

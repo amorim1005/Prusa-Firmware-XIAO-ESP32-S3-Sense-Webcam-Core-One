@@ -182,7 +182,7 @@ const char page_wifi_html[] PROGMEM = R"rawliteral(
 const char page_config_html[] PROGMEM = R"rawliteral(
 	<center><table id="data">
 		<tr><td class="ps3">Basic settings</td><td></td></tr>
-		<tr><td class="pc1" title="Unique identifier used to authenticate camera connections to PrusaConnect server. Must match token configured in Prusa web interface.">Connect Token</td><td ><input type="text" name="token" id="tokenid" data-bind="token" >&nbsp;<button class="btn_save" data-act="save" data-from="tokenid" data-set="set_token?token=" data-say>Save</button></td></tr>
+		<tr><td class="pc1" title="Unique identifier used to authenticate camera connections to PrusaConnect server. Must match token configured in Prusa web interface.">Connect Token</td><td ><input type="text" name="token" id="tokenid" data-bind="token" >&nbsp;<button class="btn_save" data-act="save" data-from="tokenid" data-set="set_token?token=" data-post data-say>Save</button></td></tr>
 		<tr><td class="pc1" title="Unique camera identifier for Prusa Connect. Generated automatically from the camera ID and MAC address.">Fingerprint</td><td class=pc2 id="fingerprint" data-bind="fingerprint"></td></tr>
 		<tr><td class="pc1" title="How often the photo is taken and sent to Prusa Connect. With Save images to microSD enabled, the photo is also saved to the card.">Trigger Interval [s]</td><td ><input type="text" name="refresh" id="refreshid" data-bind="refreshInterval" >&nbsp;<button class="btn_save" data-act="save" data-from="refreshid" data-set="set_int?refresh=" data-say>Save</button></td></tr>
 		<tr><td class="pc1" title="Read the printer state from PrusaLink on the local network. Idle printer: one photo every 10 minutes. Printing: the trigger interval. A photo right away when a print starts or ends.">PrusaLink</td><td class="pc2"><label class="switch"><input type="checkbox" name="prusalink_enable" id="prusalink_enableid" data-bind="prusalink_enable" data-set="set_prusalink?enable="><span class="checkbox_slider round"></span></label> <span data-on="prusalink_enable"></span></td></tr>
@@ -1237,6 +1237,7 @@ const char scripts_js[] PROGMEM = R"rawliteral(
  *   data-on="key"     show "On" / "Off" for json_input[key]
  *   data-bar="key"    progress bar, json_input[key] is a percentage
  *   data-set="url"    on change send the new value to url + value
+ *   data-post         the Save button sends the value by POST, not in the URL (secrets)
  *   data-say          show the firmware response to the user
  *   data-act="name"   on click run ACTIONS[name]
  */
@@ -1249,15 +1250,27 @@ const notify = (message) => alert(message);                   /* the single plac
 
 /* ---------- communication with the firmware ---------- */
 
+/* the firmware accepts changes only with this header: a page of another site cannot send it (CSRF) */
+const HEADERS = { 'X-Requested-With': 'XMLHttpRequest' };
+
 function getText(url, timeout) {
 	if (!timeout) {
-		return fetch(url).then((response) => response.text());
+		return fetch(url, { headers: HEADERS }).then((response) => response.text());
 	}
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeout);
-	return fetch(url, { signal: controller.signal })
+	return fetch(url, { headers: HEADERS, signal: controller.signal })
 		.then((response) => response.text())
 		.finally(() => clearTimeout(timer));
+}
+
+/* send parameters in the body, passwords and tokens are not in the URL */
+function postText(url, body) {
+	return fetch(url, {
+		method: 'POST',
+		headers: { ...HEADERS, 'Content-Type': 'application/x-www-form-urlencoded' },
+		body: body
+	}).then((response) => response.text());
 }
 
 /* read the state of the camera and fill it into everything that is currently on the page */
@@ -1320,8 +1333,9 @@ function wifiIcon(rssi) {
 }
 
 /* send one value to the firmware and refresh the page from its new state */
-async function sendValue(el, value) {
-	const response = await getText(el.dataset.set + encodeURIComponent(value));
+async function sendValue(el, value, post) {
+	const [url, name] = el.dataset.set.split('?');
+	const response = post ? await postText(url, name + encodeURIComponent(value)) : await getText(el.dataset.set + encodeURIComponent(value));
 	if (el.hasAttribute('data-say')) {
 		notify(response);
 	}
@@ -1492,7 +1506,7 @@ async function uploadFirmware() {
 	const body = new FormData();
 	body.append('firmware', file);
 	try {
-		const response = await fetch('/upload', { method: 'POST', body: body });
+		const response = await fetch('/upload', { method: 'POST', headers: HEADERS, body: body });
 		const text = await response.text();
 		requestDone = true;
 		if (!response.ok) {
@@ -1520,7 +1534,7 @@ const ACTIONS = {
 		if (el.dataset.msg) {
 			notify(el.dataset.msg);
 		}
-		fetch(el.dataset.url).then((response) => {
+		fetch(el.dataset.url, { headers: HEADERS }).then((response) => {
 			if (response.status == 200 && el.dataset.reload) {
 				/* Refresh Snapshot: the photo task captures the photo up to ~1 s after the request */
 				setTimeout(() => location.reload(), Number(el.dataset.reload));
@@ -1538,7 +1552,7 @@ const ACTIONS = {
 
 	/* Save button of a single text field: data-from="id of the input" */
 	save(el) {
-		return sendValue(el, byId(el.dataset.from).value);
+		return sendValue(el, byId(el.dataset.from).value, el.hasAttribute('data-post'));
 	},
 
 	/* Save button of a form: data-url and data-fields="parameter=id of the input,..." */
@@ -1547,7 +1561,7 @@ const ACTIONS = {
 			const [name, id] = field.split('=');
 			return name + '=' + encodeURIComponent(byId(id).value);
 		}).join('&');
-		notify(await getText(el.dataset.url + '?' + query));
+		notify(await postText(el.dataset.url, query));
 		await loadData();
 	},
 

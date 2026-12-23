@@ -54,6 +54,8 @@ void Server_handleCacheRequest(AsyncWebServerRequest*, const char*, const char*)
 void Server_handleNotFound(AsyncWebServerRequest *);
 char *Server_GetJsonData();
 bool Server_CheckBasicAuth(AsyncWebServerRequest *);
+bool Server_CheckWriteRequest(AsyncWebServerRequest *);
+bool Server_IsWriteRequest(AsyncWebServerRequest *);
 void Server_RestartDelayed();
 void Server_RestartTimerCallback(void *);
 

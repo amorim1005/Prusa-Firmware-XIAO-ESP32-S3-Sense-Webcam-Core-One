@@ -114,7 +114,7 @@ void Server_InitWebServer_JsonData() {
   /* route for san wi-fi networks */
   server.on("/wifi_scan", HTTP_GET, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: scan WI-FI networks"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
     request->send(200, F("text/html"), MSG_SCANNING);
     SystemWifiMngt.ScanWiFiNetwork();
@@ -387,7 +387,7 @@ void Server_InitWebServer_Actions() {
   /*route for capture photo */
   server.on("/action_capture", HTTP_GET, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /action_capture Take photo"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
     /* the photo task captures the photo, the page loads it later (actionButton() in scripts.js) */
     SystemCamera.SetCaptureRequest();
@@ -397,7 +397,7 @@ void Server_InitWebServer_Actions() {
   /* route for send photo to prusa backend */
   server.on("/action_send", HTTP_GET, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /action_send send photo to cloud"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
     Connect.SetSendingIntervalExpired();
     request->send(200, "text/plain", "Send Photo");
@@ -406,7 +406,7 @@ void Server_InitWebServer_Actions() {
   /* route for change LED status */
   server.on("/action_led", HTTP_GET, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /action_led Change LED status"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
 
     SystemCamera.SetFlashStatus(!SystemCamera.GetFlashStatus());
@@ -464,7 +464,7 @@ void Server_InitWebServer_Actions() {
   /* reboot MCU */
   server.on("/action_reboot", HTTP_GET, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /action_reboo reboot MCU!"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
     request->send(200, F("text/html"), MSG_REBOOT_MCU);
     /* the response is sent after return from this handler, restart MCU later */
@@ -474,7 +474,7 @@ void Server_InitWebServer_Actions() {
   /* route for change LED status */
   server.on("/action_sderase", HTTP_GET, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /action_sderase remove files from SD card"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
 
     StartRemoveSdCard = 1;
@@ -492,7 +492,7 @@ void Server_InitWebServer_Sets() {
   /* route to set integer value */
   server.on("/set_int", HTTP_GET, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /set_int"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
 
     bool response = false;
@@ -639,7 +639,7 @@ void Server_InitWebServer_Sets() {
   /* route to set bool value */
   server.on("/set_bool", HTTP_GET, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /set_bool"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
 
     bool response = false;
@@ -775,21 +775,21 @@ void Server_InitWebServer_Sets() {
   });
 
   /* route for set token for authentification to prusa backend*/
-  server.on("/set_token", HTTP_GET, [](AsyncWebServerRequest* request) {
+  server.on("/set_token", HTTP_GET | HTTP_POST, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /set_token"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
     request->send(200, F("text/html"), MSG_SAVE_OK);
 
-    if (request->hasParam("token")) {
-      Connect.SetToken(request->getParam("token")->value());
+    if (request->hasArg("token")) {
+      Connect.SetToken(request->arg("token"));
     }
   });
 
   /* route for PrusaLink cfg: enable, host, user, password. Empty password keeps the saved password, the WEB page never receives it */
   server.on("/set_prusalink", HTTP_GET | HTTP_POST, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /set_prusalink"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
 
     String msg = MSG_SAVE_OK;
@@ -828,33 +828,33 @@ void Server_InitWebServer_Sets() {
   });
 
   /* route for set prusa connect hostname /set_hostname?hostname=*/
-  server.on("/set_hostname", HTTP_GET, [](AsyncWebServerRequest* request) {
+  server.on("/set_hostname", HTTP_GET | HTTP_POST, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /set_hostname"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
     request->send(200, F("text/html"), MSG_SAVE_OK);
 
-    if (request->hasParam("hostname")) {
-      Connect.SetPrusaConnectHostname(request->getParam("hostname")->value());
+    if (request->hasArg("hostname")) {
+      Connect.SetPrusaConnectHostname(request->arg("hostname"));
     }
   });
 
   /* route for set WI-FI credentials */
-  server.on("/wifi_cfg", HTTP_GET, [](AsyncWebServerRequest* request) {
+  server.on("/wifi_cfg", HTTP_GET | HTTP_POST, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: set WI-FI credentials"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
 
     String TmpPassword = "";
     String TmpSsid = "";
     /* get SSID */
-    if (request->hasParam("wifi_ssid")) {
-      TmpSsid = request->getParam("wifi_ssid")->value();
+    if (request->hasArg("wifi_ssid")) {
+      TmpSsid = request->arg("wifi_ssid");
     }
 
     /* get password */
-    if (request->hasParam("wifi_pass")) {
-      TmpPassword = request->getParam("wifi_pass")->value();
+    if (request->hasArg("wifi_pass")) {
+      TmpPassword = request->arg("wifi_pass");
     }
 
     /* WiFi Enterprise is enabled: the WiFi password is not used, empty password changes only SSID */
@@ -885,22 +885,22 @@ void Server_InitWebServer_Sets() {
   });
 
   /* route for set WiFi Enterprise (PEAP) credentials. SSID is from /wifi_cfg */
-  server.on("/wifi_wpa2_eap", HTTP_GET, [](AsyncWebServerRequest* request) {
+  server.on("/wifi_wpa2_eap", HTTP_GET | HTTP_POST, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: set WiFi Enterprise credentials"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
 
     String TmpIdentity = "";
     String TmpUser = "";
     String TmpPassword = "";
-    if (request->hasParam("identity")) {
-      TmpIdentity = request->getParam("identity")->value();
+    if (request->hasArg("identity")) {
+      TmpIdentity = request->arg("identity");
     }
-    if (request->hasParam("user")) {
-      TmpUser = request->getParam("user")->value();
+    if (request->hasArg("user")) {
+      TmpUser = request->arg("user");
     }
-    if (request->hasParam("pass")) {
-      TmpPassword = request->getParam("pass")->value();
+    if (request->hasArg("pass")) {
+      TmpPassword = request->arg("pass");
     }
 
     /* check min and max length of the identity, username and password */
@@ -914,9 +914,9 @@ void Server_InitWebServer_Sets() {
   });
 
   /* route for set WI-FI static IP address */
-  server.on("/wifi_net_cfg", HTTP_GET, [](AsyncWebServerRequest* request) {
+  server.on("/wifi_net_cfg", HTTP_GET | HTTP_POST, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: set WI-FI static IP address"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
 
     String tmpIp = "";
@@ -925,23 +925,23 @@ void Server_InitWebServer_Sets() {
     String tmpDns = "";
 
     /* get ip */
-    if (request->hasParam("ip")) {
-      tmpIp = request->getParam("ip")->value();
+    if (request->hasArg("ip")) {
+      tmpIp = request->arg("ip");
     }
 
     /* get mask */
-    if (request->hasParam("mask")) {
-      tmpMask = request->getParam("mask")->value();
+    if (request->hasArg("mask")) {
+      tmpMask = request->arg("mask");
     }
 
     /* get gw */
-    if (request->hasParam("gw")) {
-      tmpGw = request->getParam("gw")->value();
+    if (request->hasArg("gw")) {
+      tmpGw = request->arg("gw");
     }
 
     /* get dns */
-    if (request->hasParam("dns")) {
-      tmpDns = request->getParam("dns")->value();
+    if (request->hasArg("dns")) {
+      tmpDns = request->arg("dns");
     }
 
     /* check min and max length network parameters */
@@ -960,17 +960,17 @@ void Server_InitWebServer_Sets() {
 
 
   /* route for set basic auth */
-  server.on("/basicauth_cfg", HTTP_GET, [](AsyncWebServerRequest* request) {
+  server.on("/basicauth_cfg", HTTP_GET | HTTP_POST, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: set basic auth user name and password"));
     bool ret = false;
     String ret_msg = "";
 
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
 
     /* get username */
-    if (request->hasParam("auth_username")) {
-      WebBasicAuth.UserName = request->getParam("auth_username")->value();
+    if (request->hasArg("auth_username")) {
+      WebBasicAuth.UserName = request->arg("auth_username");
 
       /* check min and max length  */
       if ((WebBasicAuth.UserName.length() > 0) && (WebBasicAuth.UserName.length() < EEPROM_ADDR_BASIC_AUTH_USERNAME_LENGTH)) {
@@ -983,8 +983,8 @@ void Server_InitWebServer_Sets() {
     }
 
     /* get password */
-    if (request->hasParam("auth_password")) {
-      WebBasicAuth.Password = request->getParam("auth_password")->value();
+    if (request->hasArg("auth_password")) {
+      WebBasicAuth.Password = request->arg("auth_password");
 
       /* check min and max length  */
       if ((WebBasicAuth.Password.length() > 0) && (WebBasicAuth.Password.length() < EEPROM_ADDR_BASIC_AUTH_PASSWORD_LENGTH)) {
@@ -997,8 +997,8 @@ void Server_InitWebServer_Sets() {
     }
 
     /* get enable / disable we bauth */
-    if (request->hasParam("basicauth_enable")) {
-      WebBasicAuth.EnableAuth = Server_TransfeStringToBool(request->getParam("basicauth_enable")->value());
+    if (request->hasArg("basicauth_enable")) {
+      WebBasicAuth.EnableAuth = Server_TransfeStringToBool(request->arg("basicauth_enable"));
       SystemConfig.SaveBasicAuthFlag(WebBasicAuth.EnableAuth);
       ret = true;
     }
@@ -1017,7 +1017,7 @@ void Server_InitWebServer_Sets() {
   /* route for set firmware size */
   server.on("/set_firmware_size", HTTP_GET, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Info, F("WEB server: /set_firmware_size"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
     request->send(200, F("text/html"), MSG_SAVE_OK);
 
@@ -1034,14 +1034,14 @@ void Server_InitWebServer_Sets() {
   });
 
   /* route for set firmware size */
-  server.on("/set_mdns", HTTP_GET, [](AsyncWebServerRequest* request) {
+  server.on("/set_mdns", HTTP_GET | HTTP_POST, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /set_mdns"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
 
     /* check cfg for mdns */
-    if (request->hasParam("mdns")) {
-      String tmp = request->getParam("mdns")->value();
+    if (request->hasArg("mdns")) {
+      String tmp = request->arg("mdns");
       if (tmp.length() < EEPROM_ADDR_MDNS_RECORD_LENGTH) {
         request->send(200, F("text/html"), MSG_SAVE_OK_REBOOT);
         SystemWifiMngt.SetMdns(tmp);
@@ -1065,7 +1065,7 @@ void Server_InitWebServer_Update() {
   /* route for firmware update with file */
   server.on(
     "/upload", HTTP_POST, [](AsyncWebServerRequest* request) {
-      if (Server_CheckBasicAuth(request) == false)
+      if (Server_CheckWriteRequest(request) == false)
         return;
 
       String string_json = "";
@@ -1094,6 +1094,13 @@ void Server_InitWebServer_Update() {
       if ((true == WebBasicAuth.EnableAuth) && (false == request->authenticate(WebBasicAuth.UserName.c_str(), WebBasicAuth.Password.c_str()))) {
         if (!index) {
           SystemLog.AddEvent(LogLevel_Warning, F("FW update from file: unauthorized, file ignored: "), filename);
+        }
+        return;
+      }
+      /* only the camera page may install firmware, not a form of another site (CSRF). The request handler above answers 403 */
+      if (false == Server_IsWriteRequest(request)) {
+        if (!index) {
+          SystemLog.AddEvent(LogLevel_Warning, F("FW update from file: not from the camera page, file ignored: "), filename);
         }
         return;
       }
@@ -1128,7 +1135,7 @@ void Server_InitWebServer_Update() {
   /* route for start web OTA update from server */
   server.on("/web_ota_update", HTTP_GET, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Info, F("WEB server: /web_ota_update"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
     request->send(200, F("text/html"), MSG_UPDATE_START);
     FirmwareUpdate.Processing = true;
@@ -1147,7 +1154,7 @@ void Server_InitWebServer_Update() {
   /* get OTA FW version on the server */
   server.on("/check_web_ota_update", HTTP_GET, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /check_web_ota_update"));
-    if (Server_CheckBasicAuth(request) == false)
+    if (Server_CheckWriteRequest(request) == false)
       return;
 
     System_CheckNewVersion();
@@ -1351,6 +1358,35 @@ char *Server_GetJsonData() {
     SystemLog.AddEvent(LogLevel_Verbose, log_json);
   }
   return json;
+}
+
+/**
+   @brief Check the WEB_WRITE_HEADER_NAME header that only the camera page sends. A page of another site cannot add it without
+          a CORS preflight, which the camera does not answer, so it cannot change the camera (CSRF). Does not answer the request
+   @param AsyncWebServerRequest - request
+   @return bool - true when the header is present
+*/
+bool Server_IsWriteRequest(AsyncWebServerRequest* request) {
+  return request->hasHeader(WEB_WRITE_HEADER_NAME) && (request->header(WEB_WRITE_HEADER_NAME) == WEB_WRITE_HEADER_VALUE);
+}
+
+/**
+   @brief Check a request that changes the camera: the login and the header of the camera page (Server_IsWriteRequest)
+   @param AsyncWebServerRequest - request
+   @return bool - true when the request may change the camera, false after an answer
+*/
+bool Server_CheckWriteRequest(AsyncWebServerRequest* request) {
+  if (false == Server_CheckBasicAuth(request)) {
+    return false;
+  }
+
+  if (false == Server_IsWriteRequest(request)) {
+    SystemLog.AddEvent(LogLevel_Warning, F("WEB server: refused request without the camera page header: "), request->url());
+    request->send(403, F("text/plain"), F("Forbidden: changes are accepted only from the camera page"));
+    return false;
+  }
+
+  return true;
 }
 
 /**
