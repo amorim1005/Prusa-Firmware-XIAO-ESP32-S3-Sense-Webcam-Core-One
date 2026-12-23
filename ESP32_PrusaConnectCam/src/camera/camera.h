@@ -21,6 +21,7 @@
 #include "../logging/log.h"
 #include "../system/cfg.h"
 #include "exif.h"
+#include "ESP32_OV5640_AF.h"
 #include "../boards/module_templates.h"
 #include "../../mcu_cfg.h"
 #include "../system/var.h"
@@ -93,7 +94,16 @@ private:
   void ReturnFrameBufferToDriver();
   void MegaCcmSetup();
 
+  OV5640 Ov5640Autofocus;                   ///< OV5640 autofocus firmware loader
+  String AutofocusStatus;                   ///< autofocus status for the WEB page, only with afMutex
+  SemaphoreHandle_t afMutex;                ///< mutex for AutofocusStatus: the WEB server and the photo task (camera reinit) change it
+  bool AutofocusReady;                      ///< OV5640 autofocus firmware runs, the focus state can be read
+  void InitAutofocus();
+  void SetAutofocusStatus(String);
+  String GetAutofocusText();
+
 public:
+  String GetCameraSensorStatus();
   Camera(Configuration*, Logs*, int8_t);
   ~Camera(){};
   void Init();

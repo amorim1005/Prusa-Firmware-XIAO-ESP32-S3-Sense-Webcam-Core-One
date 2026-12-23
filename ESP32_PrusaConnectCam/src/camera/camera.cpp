@@ -35,6 +35,10 @@ Camera::Camera(Configuration* i_conf, Logs* i_log, int8_t i_FlashPin) {
   MegaCcmSensor = false;
   FrameSizeSupported = 0x1FF;  /* all frame sizes from the web, until the sensor is detected */
   frameBufferSemaphore = xSemaphoreCreateMutex();
+  afMutex = xSemaphoreCreateMutex();
+  AutofocusStatus = F("");
+  AutofocusReady = false;
+  CameraName = F("Unknown");
 
   /* Allocate memory for the frame buffer */
   FrameBufferDuplicate = (camera_fb_t*)heap_caps_malloc(sizeof(camera_fb_t), MALLOC_CAP_SPIRAM);
@@ -82,6 +86,107 @@ void Camera::Init() {
   InitCameraModule();
   ApplyCameraCfg();
   GetCameraModel();
+  InitAutofocus();
+}
+
+/**
+   @brief Load the autofocus firmware to the OV5640 and start continuous autofocus.
+          The sensor loses the firmware on every camera init, so it is loaded after every init.
+          The other sensors have a fixed focus lens.
+   @param none
+   @return none
+*/
+void Camera::InitAutofocus() {
+  AutofocusReady = false;
+  sensor = esp_camera_sensor_get();
+  if ((OV5640_PID != CameraType) || (sensor == NULL)) {
+    SetAutofocusStatus(F(""));
+    return;
+  }
+
+  /* the library checks the chip ID, an OV5640 module without the focus motor has the same ID */
+  if (false == Ov5640Autofocus.start(sensor)) {
+    SetAutofocusStatus(F("autofocus failed: OV5640 not found"));
+    log->AddEvent(LogLevel_Error, GetAutofocusText());
+    return;
+  }
+
+  log->AddEvent(LogLevel_Info, F("Load OV5640 autofocus firmware"));
+  uint32_t start = millis();
+  uint8_t ret = Ov5640Autofocus.focusInit();
+  if (0 != ret) {
+    SetAutofocusStatus("autofocus firmware not started (" + String(ret) + ")");
+    log->AddEvent(LogLevel_Error, GetAutofocusText());
+    return;
+  }
+
+  ret = Ov5640Autofocus.autoFocusMode();
+  if (0 != ret) {
+    SetAutofocusStatus("continuous autofocus not started (" + String(ret) + ")");
+    log->AddEvent(LogLevel_Error, GetAutofocusText());
+    return;
+  }
+
+  SetAutofocusStatus(F("continuous autofocus"));
+  AutofocusReady = true;
+  log->AddEvent(LogLevel_Info, "OV5640 continuous autofocus started in " + String(millis() - start) + " ms");
+}
+
+/**
+   @brief Set the autofocus status text, shared between the WEB server and the photo task
+   @param String - status
+   @return none
+*/
+void Camera::SetAutofocusStatus(String i_status) {
+  xSemaphoreTake(afMutex, portMAX_DELAY);
+  AutofocusStatus = i_status;
+  xSemaphoreGive(afMutex);
+}
+
+/**
+   @brief Copy of the autofocus status text
+   @param none
+   @return String - status
+*/
+String Camera::GetAutofocusText() {
+  xSemaphoreTake(afMutex, portMAX_DELAY);
+  String ret = AutofocusStatus;
+  xSemaphoreGive(afMutex);
+  return ret;
+}
+
+/**
+   @brief Camera sensor and the autofocus state for the WEB page, e.g. "OV5640, continuous autofocus - focused"
+   @param none
+   @return String - status
+*/
+String Camera::GetCameraSensorStatus() {
+  String ret = CameraName;
+  String af = GetAutofocusText();
+  if (af.length() > 0) {
+    ret += ", " + af;
+  }
+
+  if ((OV5640_PID != CameraType) || (false == AutofocusReady)) {
+    return ret;
+  }
+
+  /* the sensor must not be read during a camera reinit. When the camera is busy, return the status without the focus state */
+  if (!xSemaphoreTake(frameBufferSemaphore, pdMS_TO_TICKS(100))) {
+    return ret;
+  }
+
+  /* FW_STATUS: 0x10 focused, 0x00-0x0F and 0x80-0x8F focusing, 0x70 idle */
+  uint8_t state = Ov5640Autofocus.getFWStatus();
+  xSemaphoreGive(frameBufferSemaphore);
+  if (FW_STATUS_S_FOCUSED == state) {
+    ret += F(" - focused");
+  } else if ((state <= 0x0F) || ((state >= 0x80) && (state <= 0x8F))) {
+    ret += F(" - focusing");
+  } else if (FW_STATUS_S_IDLE == state) {
+    ret += F(" - idle");
+  }
+  return ret;
 }
 
 /**
@@ -468,6 +573,7 @@ void Camera::ReinitCameraModule() {
   delay(100);
   InitCameraModule();
   ApplyCameraCfg();
+  InitAutofocus();
   xSemaphoreGive(frameBufferSemaphore);
 }
 

@@ -1224,6 +1224,7 @@ char *Server_GetJsonData() {
   doc_json["framesize"] = String(SystemCamera.GetFrameSize());
   doc_json["framesizes"] = SystemCamera.GetFrameSizeSupported();
   doc_json["cam_full_cfg"] = Server_TranslateBoolToString(SystemCamera.GetFullCfgSupported());
+  doc_json["cam_sensor"] = SystemCamera.GetCameraSensorStatus();
   doc_json["brightness"] = String(SystemCamera.GetBrightness());
   doc_json["contrast"] = String(SystemCamera.GetContrast());
   doc_json["saturation"] = String(SystemCamera.GetSaturation());
