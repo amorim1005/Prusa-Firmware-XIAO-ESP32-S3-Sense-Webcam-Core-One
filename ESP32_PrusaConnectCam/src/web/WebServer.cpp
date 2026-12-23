@@ -1364,6 +1364,9 @@ void Server_RestartTimerCallback(void *i_arg) {
    @return void
 */
 void Server_streamJpg(AsyncWebServerRequest* request) {
+  if (Server_CheckBasicAuth(request) == false)
+    return;
+
   AsyncJpegStreamResponse* response = new AsyncJpegStreamResponse(&SystemCamera, &SystemLog);
   if (!response) {
     request->send(501);
