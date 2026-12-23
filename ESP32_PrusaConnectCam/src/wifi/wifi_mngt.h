@@ -65,6 +65,7 @@ private:
   String WiFiMode;                    ///< Wi-Fi mode (AP, STA, STA_AP)
   String SericeApSsid;                ///< Service AP SSID
   bool FirstConnected;                ///< flag about first connecting to WiFi network status
+  uint8_t BackendUnavailableChecks = 0; ///< WiFi checks in a row with the backend unreachable
   bool NtpFirstSync;                  ///< flag about first NTP sync status
   bool EnableServiceAp;               ///< flag about enable service AP mode
 

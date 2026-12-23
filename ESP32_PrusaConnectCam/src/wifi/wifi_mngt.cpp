@@ -210,7 +210,16 @@ void WiFiMngt::WiFiReconnect() {
     log->AddEvent(LogLevel_Info, "WiFi status: " + String(cstr));
   }
 
+  /* a backend outage is not a WiFi problem, the local web page and the stream keep working. Reconnect WiFi only when the backend
+     is unreachable for BACKEND_UNAVAILABLE_WIFI_RECONNECT checks in a row, it can be a broken DNS or a stuck STA state */
   if (Connect.GetBackendAvailabilitStatus() == BackendUnavailable) {
+    BackendUnavailableChecks++;
+  } else {
+    BackendUnavailableChecks = 0;
+  }
+
+  if (BackendUnavailableChecks >= BACKEND_UNAVAILABLE_WIFI_RECONNECT) {
+    BackendUnavailableChecks = 0;
     log->AddEvent(LogLevel_Warning, F("Reconnecting to WiFi. STA. Problem with connecting to backend!"));
     /* in arduino-esp32 3.3.x disconnect() also aborts the running connection attempt. Disconnect only when STA is connected (behavior of arduino-esp32 3.1.x) */
     if (true == WiFi.STA.connected()) {
