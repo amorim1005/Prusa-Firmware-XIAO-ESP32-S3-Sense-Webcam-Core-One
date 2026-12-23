@@ -728,6 +728,7 @@ void System_TaskCaptureAndSendPhoto(void *pvParameters) {
         esp_task_wdt_reset();
         Connect.TakePictureAndSendToBackend();
       }
+      Connect.UpdateBackoff();
 
     } else {
       /* update counter */

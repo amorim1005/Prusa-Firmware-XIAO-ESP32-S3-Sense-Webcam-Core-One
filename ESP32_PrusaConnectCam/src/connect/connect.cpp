@@ -122,6 +122,7 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
 
       BackendReceivedStatus = "Connetion failed to domain! Error: " + String(last_error) + " - " + String(err_buf) + " : " + String(error);
       log->AddEvent(LogLevel_Info, BackendReceivedStatus + " ,BA:" + CovertBackendAvailabilitStatusToString(BackendAvailability));
+      CycleTemporaryError = true;
       return false;
 
     } else {
@@ -177,6 +178,7 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
             BackendReceivedStatus = F("PHOTO SENDING TIMEOUT!");
             log->AddEvent(LogLevel_Error, "ERROR SEND DATA TO SERVER! TIMEOUT! Sent: " + String(sendet_data) + "/" + String(i_data_length) + " bytes");
             client.stop();
+            CycleTemporaryError = true;
             return false;
           }
 
@@ -212,6 +214,7 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
         BackendReceivedStatus = F("INCOMPLETE DATA SEND TO SERVER!");
         log->AddEvent(LogLevel_Error, F("ERROR SEND DATA TO SERVER! INCORRECT DATA LENGTH!"));
         client.stop();
+        CycleTemporaryError = true;
         return false;
       }
       /* sending is limited by PHOTO_SEND_TIMEOUT, reading of the response by HOST_RESPONSE_TIMEOUT */
@@ -220,6 +223,7 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
       /* read response from server */
       String response = "";
       String fullResponse = "";
+      int httpCode = 0;
       delay(10); // wait for response
       log->AddEvent(LogLevel_Verbose, F("Response:"));
       unsigned long ResponseStartTime = millis();
@@ -242,7 +246,7 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
           log->AddEvent(LogLevel_Verbose, response.c_str());
 
           if (response.startsWith("HTTP/1.1")) {
-            int httpCode = response.substring(9, 12).toInt();
+            httpCode = response.substring(9, 12).toInt();
             BackendReceivedStatus = i_type;
             BackendReceivedStatus += ": ";
             BackendReceivedStatus += ProcessHttpResponseCode(httpCode);
@@ -253,6 +257,13 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
         }
       }
       log->AddEvent(LogLevel_Verbose, "Full response: " + fullResponse);
+
+      /* no answer, rate limit or server error: the next upload waits longer (UpdateBackoff()). Other errors are errors of the settings */
+      if ((0 == httpCode) || (429 == httpCode) || (httpCode >= 500)) {
+        CycleTemporaryError = true;
+      } else if (true == ret) {
+        CycleSuccess = true;
+      }
 
       BackendAvailability = BackendAvailable;
       client.stop();
@@ -768,12 +779,42 @@ void PrusaConnect::RequestUpload() {
  * @return uint16_t - interval [s]
  */
 uint16_t PrusaConnect::GetEffectiveInterval() {
+  static const uint16_t backoff[] = BACKEND_BACKOFF_INTERVALS;
   uint16_t interval = RefreshInterval;
   if ((true == SystemPrusaLink.GetIdle()) && (interval < PRUSALINK_IDLE_INTERVAL)) {
     interval = PRUSALINK_IDLE_INTERVAL;
   }
+  if ((BackoffStep > 0) && (interval < backoff[BackoffStep - 1])) {
+    interval = backoff[BackoffStep - 1];
+  }
 
   return interval;
+}
+
+/**
+ * @brief Update the backoff after an upload cycle (info and photo): a temporary error of Prusa Connect makes the next waiting
+ *        time longer (BACKEND_BACKOFF_INTERVALS), the first accepted request clears it
+ *
+ * @return none
+ */
+void PrusaConnect::UpdateBackoff() {
+  static const uint16_t backoff[] = BACKEND_BACKOFF_INTERVALS;
+  const uint8_t steps = sizeof(backoff) / sizeof(backoff[0]);
+
+  if (true == CycleTemporaryError) {
+    if (BackoffStep < steps) {
+      BackoffStep++;
+    }
+    log->AddEvent(LogLevel_Warning, F("Prusa Connect temporary error, next attempt in [s]: "), String(GetEffectiveInterval()));
+  } else if (true == CycleSuccess) {
+    if (BackoffStep > 0) {
+      log->AddEvent(LogLevel_Info, F("Prusa Connect OK, backoff cleared"));
+    }
+    BackoffStep = 0;
+  }
+
+  CycleTemporaryError = false;
+  CycleSuccess = false;
 }
 
 /**

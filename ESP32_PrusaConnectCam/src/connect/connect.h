@@ -42,6 +42,9 @@ private:
   bool SnapshotUploadEnable;                      ///< sending photo to backend enabled. Disabled from the server (Socket.IO), only in RAM, after the start enabled
   bool SnapshotUploadRequest;                     ///< photo requested from the web page or from the server, it is sent also with the disabled sending
   bool UploadRequest = false;                     ///< upload in the next second: photo requested, or the printer started or finished printing (PrusaLink)
+  bool CycleTemporaryError = false;               ///< the last upload cycle had a temporary error: no connection, timeout, 429 or 5xx
+  bool CycleSuccess = false;                      ///< the last upload cycle had an accepted request
+  uint8_t BackoffStep = 0;                        ///< 0 = no backoff, N = BACKEND_BACKOFF_INTERVALS[N - 1]
   bool EnableTimelapsPhotoSave;                   ///< flag for saving photo to SD card
   String TimelapsLastFileName;                    ///< last timelaps photo name without the index and suffix
   uint16_t TimelapsFileIndex;                     ///< last index of the timelaps photo with the same name
@@ -101,6 +104,7 @@ public:
   bool CheckSendingIntervalExpired();
   void RequestUpload();
   uint16_t GetEffectiveInterval();
+  void UpdateBackoff();
 };
 
 extern PrusaConnect Connect;  ///< PrusaConnect object

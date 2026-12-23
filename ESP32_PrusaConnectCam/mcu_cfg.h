@@ -62,6 +62,7 @@ extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, v
 #define TASK_SERIAL_CFG             1000                    ///< serial cfg task interval [ms]
 #define TASK_SYSTEM_TELEMETRY       30000                   ///< stream telemetry task interval [ms]
 #define TASK_WIFI_WATCHDOG          20000                   ///< wifi watchdog task interval [ms]
+#define BACKEND_BACKOFF_INTERVALS   { 60, 120, 300, 600 }   ///< waiting time after 1, 2, 3 and more upload cycles in a row with a temporary error of Prusa Connect [s]
 #define BACKEND_UNAVAILABLE_WIFI_RECONNECT 10              ///< reconnect WiFi after this count of WiFi checks (TASK_WIFI) in a row with the backend unreachable
 #define TASK_PHOTO_SEND             1000                    ///< photo send task interval [ms]
 #define TASK_SDCARD_FILE_REMOVE     30000                   ///< sd card file remove task interval [ms]
