@@ -22,6 +22,7 @@
 #include <esp_task_wdt.h>
 #include <esp_heap_caps.h>
 #include "mbedtls/platform.h"
+#include "driver/temperature_sensor.h"
 
 #if defined(CONFIG_IDF_TARGET_ESP32)
     #include "esp32/rom/rtc.h"
@@ -81,6 +82,8 @@ void System_OtaUpdateStartCB();
 String System_PrintMcuResetReason(int);
 String System_printMcuResetReasonSimple();
 
+void System_CheckThermalState();
+float System_ReadMcuTemperature();
 void System_TaskWifiManagement(void *);
 void System_TaskMain(void *);
 void System_TaskCaptureAndSendPhoto(void *);

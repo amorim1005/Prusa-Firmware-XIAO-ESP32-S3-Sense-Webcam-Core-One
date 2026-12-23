@@ -14,7 +14,7 @@
 char SwBuild[SW_BUILD_MAX_LEN] = SW_BUILD_TIME;
 WebBasicAuth_struct WebBasicAuth = { false, "", "" };
 struct FirmwareUpdate_struct FirmwareUpdate = { "Ready", false, 0, 0, 0, false, false, "", "", "", false };
-struct McuTemperature_struct McuTemperature = {0.0};
+struct McuTemperature_struct McuTemperature = {0.0, false, false};
 
 TaskHandle_t Task_CapturePhotoAndSend;
 TaskHandle_t Task_WiFiManagement;

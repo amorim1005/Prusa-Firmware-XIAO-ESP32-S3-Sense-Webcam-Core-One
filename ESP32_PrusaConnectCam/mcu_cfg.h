@@ -79,6 +79,18 @@ extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, v
 #define WEB_PHOTO_COPY_TIMEOUT      2000                    ///< maximum waiting for the copy of the photo for the web server, during capture of the photo [ms]
 #define WEB_APPLY_CFG_DELAY         500                     ///< apply WiFi cfg or restart MCU after the web response is sent [ms]
 
+/* ------------- THERMAL PROTECTION  ------------*/
+/* the XIAO ESP32-S3 inside the heated chamber of a printer can overheat */
+#define THERMAL_SENSOR_RANGE_MIN    20                      ///< measuring range of the internal sensor, the driver chooses 20-100 °C (error < 2 °C) [°C]
+#define THERMAL_SENSOR_RANGE_MAX    100                     ///< measuring range of the internal sensor [°C]
+#define THERMAL_FILTER_FACTOR       0.2                     ///< weight of a new reading in the average temperature, a single noisy reading does not switch the protection
+#define THERMAL_STREAM_SLOW_TEMP    80.0                    ///< MCU temperature for a slower stream: CAMERA_STREAM_HOT_FRAME_INTERVAL [°C]
+#define THERMAL_STREAM_NORMAL_TEMP  75.0                    ///< MCU temperature for the normal stream speed again [°C]
+#define THERMAL_THROTTLE_TEMP       88.0                    ///< MCU temperature for throttling: stream is stopped, uploads are slowed down [°C]
+#define THERMAL_RESUME_TEMP         80.0                    ///< MCU temperature for normal operation after throttling [°C]
+#define THERMAL_THROTTLE_INTERVAL   60                      ///< minimum upload interval during throttling [s]
+#define CAMERA_STREAM_HOT_FRAME_INTERVAL 1000               ///< minimum time between stream frames while the MCU is hot (THERMAL_STREAM_SLOW_TEMP), 1 frame/s [ms]
+
 /* --------------- CAMERA SENSORS  --------------*/
 #define OV3660_AGC_GAIN_CEILING     64                      ///< OV3660, OV5640: maximum automatic gain, raw value, 16 = 1x, 64 = 4x
 

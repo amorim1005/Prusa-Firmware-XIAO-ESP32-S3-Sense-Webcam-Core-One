@@ -1279,7 +1279,7 @@ char *Server_GetJsonData() {
   doc_json["sd_total"] = SystemLog.GetCardSizeMB();
   doc_json["sd_free_p"] = SystemLog.GetFreeSpacePercent();
   doc_json["sd_used_p"] = SystemLog.GetUsedSpacePercent();
-  doc_json["mcu_temp"] = String(McuTemperature.TemperatureCelsius) + " *C";
+  doc_json["mcu_temp"] = String(McuTemperature.TemperatureCelsius) + " *C" + ((true == McuTemperature.ThermalThrottling) ? " - TOO HOT, stream off, uploads slowed down" : ((true == McuTemperature.StreamSlow) ? " - hot, stream slowed down" : ""));
   doc_json["sw_build"] = SW_BUILD;
   doc_json["sw_ver"] = SW_VERSION;
   doc_json["sw_new_ver"] = FirmwareUpdate.NewVersionFw;
@@ -1367,6 +1367,11 @@ void Server_RestartTimerCallback(void *i_arg) {
 void Server_streamJpg(AsyncWebServerRequest* request) {
   if (Server_CheckBasicAuth(request) == false)
     return;
+
+  if (true == McuTemperature.ThermalThrottling) {
+    request->send(503, "text/plain", "The camera is too hot, the stream is off. Try again later");
+    return;
+  }
 
   AsyncJpegStreamResponse* response = new AsyncJpegStreamResponse(&SystemCamera, &SystemLog);
   if (!response) {

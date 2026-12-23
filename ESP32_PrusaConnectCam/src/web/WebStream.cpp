@@ -240,6 +240,16 @@ size_t AsyncJpegStreamResponse::_content(uint8_t *buffer, size_t maxLen, size_t 
       return RESPONSE_TRY_AGAIN;
     }
 
+    /* thermal guard: stop the stream when the MCU is too hot, the client can start it again later.
+       While the MCU is hot, at most 1 frame per CAMERA_STREAM_HOT_FRAME_INTERVAL */
+    if (true == McuTemperature.ThermalThrottling) {
+      log->AddEvent(LogLevel_Warning, F("Stream stopped, MCU temperature is too high"));
+      return 0;
+    }
+    if ((true == McuTemperature.StreamSlow) && (index) && ((((uint64_t)micros() - lastAsyncRequest) / 1000) < CAMERA_STREAM_HOT_FRAME_INTERVAL)) {
+      return RESPONSE_TRY_AGAIN;
+    }
+
     /* get frame */
     _frame.index = 0;
     if (true == camera->CaptureStream(&_dframe)) {

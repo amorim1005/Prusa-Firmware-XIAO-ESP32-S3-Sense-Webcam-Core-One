@@ -37,7 +37,9 @@ struct FirmwareUpdate_struct {
 };
 
 struct McuTemperature_struct {
-  float TemperatureCelsius;               ///< MCU temperature
+  float TemperatureCelsius;               ///< MCU temperature, average of the readings
+  volatile bool StreamSlow;               ///< MCU is hot: the stream sends at most 1 frame per CAMERA_STREAM_HOT_FRAME_INTERVAL
+  volatile bool ThermalThrottling;        ///< MCU is too hot: the stream is stopped and the uploads are slowed down
 };
 
 extern struct WebBasicAuth_struct WebBasicAuth;      ///< structure with configuration for basic auth

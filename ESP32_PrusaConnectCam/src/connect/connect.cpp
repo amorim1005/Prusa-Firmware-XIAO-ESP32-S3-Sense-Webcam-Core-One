@@ -769,7 +769,12 @@ uint16_t PrusaConnect::GetSendingIntervalCounter() {
  */
 bool PrusaConnect::CheckSendingIntervalExpired() {
   bool ret = false;
-  if (SendingIntervalCounter >= RefreshInterval) {
+  /* thermal guard: uploads at least THERMAL_THROTTLE_INTERVAL apart while the MCU is too hot */
+  uint16_t interval = RefreshInterval;
+  if ((true == McuTemperature.ThermalThrottling) && (interval < THERMAL_THROTTLE_INTERVAL)) {
+    interval = THERMAL_THROTTLE_INTERVAL;
+  }
+  if (SendingIntervalCounter >= interval) {
     ret = true;
   }
 
