@@ -1,329 +1,327 @@
-# PrusaConnect ESP32-CAM
+# Prusa ESP32 Cam: XIAO ESP32-S3 Sense edition for the Prusa Core One
 
-This repository includes source code and firmware releases for the **ESP32-cam** module programmed in the **Arduino IDE**. Currently, several versions of boards built on **ESP32/ESP32S3** processors with a camera chip are supported. You can find a list of supported boards below. Additionally, for each supported board, there is a guide on how to upload the firmware, how to compile code for it, some basic information and a list of known issues for this particular board.
+A monitoring camera for a **Prusa Core One**, built on a **Seeed Studio XIAO ESP32-S3 Sense**
+(OV2640, OV3660 or OV5640 camera). It uploads photos to **Prusa Connect**, can be set up from
+Prusa Connect, shows a live stream on your local network, and runs inside the printer for weeks.
 
-This project uses other libraries. It is necessary to install them in the Arduino IDE:
-- App [Arduino IDE 2.3.11](https://www.arduino.cc/en/software)
-- MCU support [arduino-ESP32 4.0.0](https://github.com/espressif/arduino-esp32)
-- ~~Library [ESPAsyncWebSrv 1.2.7](https://github.com/dvarrel/ESPAsyncWebSrv)~~ To version **1.0.3-rc1**
-- ~~Library [AsyncTCP 1.1.4](https://github.com/dvarrel/AsyncTCP)~~ To version **1.0.3-rc1**
-- ~~Library [AsyncTCP 3.3.1](https://github.com/mathieucarbou/AsyncTCP)~~ To version **1.1.2**
-- ~~Library [ESPAsyncWebServer 3.4.5](https://github.com/mathieucarbou/ESPAsyncWebServer)~~ To version **1.1.2**
-- ~~Library [AsyncTCP 3.5.0](https://github.com/ESP32Async/AsyncTCP)~~ To version **1.1.3**
-- Library [AsyncTCP 3.6.1](https://github.com/ESP32Async/AsyncTCP)
-- Library [ESPAsyncWebServer 3.12.1](https://github.com/ESP32Async/ESPAsyncWebServer)
-- Library [ArduinoJson 7.4.3](https://github.com/bblanchon/ArduinoJson)
-- Library [UniqueID 1.3.0](https://github.com/ricaun/ArduinoUniqueID)
-- Library [DHTnew 0.5.5](https://github.com/RobTillaart/DHTNew)
-- Library [WebSockets 2.7.2](https://github.com/Links2004/arduinoWebSockets) (Library Manager: WebSockets by Markus Sattler)
+This repository is a **fork** of the official firmware
+[prusa3d/Prusa-Firmware-ESP32-Cam](https://github.com/prusa3d/Prusa-Firmware-ESP32-Cam) by
+Miroslav Pivovarsky, **base version v1.1.4**. The original history is kept, and the changes of
+this fork are small commits on top of it, so the next official versions are easy to bring in.
 
-What we need for functionality:
-- Supported versions of boards built on **ESP32/ESP32-S3** processors with a camera [here](#supported_boards)
-- How to flash binary files to ESP32-cam board from Linux/MAC/Windows [ here ](#flash_fw)
-- How to flash using Chrome [here](#browser_flash)
-- How to compile software in the Arduino IDE [here](#arduino_lib)
-- How to connect camera board to Prusa Connect [here](#prusa_connect)
-- Service AP [here](#service_ap)
-- How to reset the configuration to factory settings [here](#factory_cfg)
-- Status LED [ here ](#status_led)
-- Debug logs [here](#logs)
-- Serial console configuration [here](#serial_cfg)
-- WEB API [here](#rest)
-- Video stream [here](#stream)
-- Manual camera focus [here](#man_focus)
-- External temperature sensor DHT22/DHT11 [here](#ext_temp)
-- Potential issue [here](#issue)
+Firmware version: **1.1.4-c1** (see the [version history](#version-history)).
+The compiled firmware is in the [latest release](https://github.com/amorim1005/Prusa-Firmware-XIAO-ESP32-S3-Sense-Webcam-Core-One/releases/latest).
 
-<a name="supported_boards"></a>
-## Supported boards
+> **Not tested on a real camera yet.** The earlier version of this fork (1.1.2-c1) was tested on a
+> XIAO ESP32-S3 Sense with the OV3660 during a 2-hour print on a Core One. This version is built on
+> the new official 1.1.4 and still waits for its first test. Read the
+> [known limitations](#known-limitations).
 
-| Board name                | Support     | Stream | Micro SD | FLASH LED | FW update | DHT22/DHT11 | Documentation                                     |
-|---------------------------|-------------|--------|----------|-----------|-----------|-------------|---------------------------------------------------|
-| Ai-Thinker ESP32-cam      | Full        | Yes    | Yes      | Board/Ext | Yes       | Yes         | [ here ](doc/AI_Thinker-ESP32-cam/README.md)      |
-| ESP32-S3-EYE 2.2          | Full        | Yes    | Yes      | External  | Yes       | Yes         | [ here ](doc/ESP32-S3-EYE-22/README.md)           |
-| Freenove ESP32-Wrover cam | Full        | Yes    | No       | External  | Yes       | Yes         | [ here ](doc/ESP32-Wrover-dev/README.md)          |
-| Freenove ESP32-S3-Wroom   | Full        | Yes    | Yes      | Board/Ext | Yes       | Yes         | [ here ](doc/Freenove%20ESP32-S3-Wroom/README.md) |
-| ESP32-S3-DEV-CAM          | in Progress |        |          | External  |           |             | [ here ](doc/ESP32-S3-DEV-CAM/README.md)          |
-| Seeed Studio XIAO ESP32S3 | Full        | Yes    | Yes      | External  | Yes       | Yes         | [ here ](doc/XIAO_ESP32S3/README.md)              |
-| ESP32-S3-CAM              | Full        | Yes    | Yes      | Board/Ext | Yes       | Yes         | [ here ](doc/ESP32-S3-CAM/README.md)              |
-| M5Stack Unit CamS3        | Full        | Yes    | Yes      | No        | Yes       | No          | [ here ](doc/M5-Unit-CamS3/README.md)             |
-| M5Stack Timer Camera      | Full        | Yes    | No       | No        | Yes       | No          | [ here ](doc/M5Stack-TimerCamera/README.md)       |
+**What this fork adds to the official 1.1.4:**
 
-The compiled firmware for each supported board is published with every release.
+- **Thermal guard**: the stream slows down and then stops, and the uploads slow down, when the
+  chip gets too hot inside the printer;
+- **OV3660 and OV5640**: automatic gain limited to 4x (much less grain in a dark chamber), manual
+  exposure and gain fixed for these sensors;
+- **OV5640 continuous autofocus**, and the detected sensor shown on the Camera page;
+- 4 fixes: no crash when the stream starts while a photo is being sent, no extra bytes after the
+  photo, the stream asks for the login, the Wi-Fi stays connected while Prusa Connect is down;
+- factory settings for the Core One (1024×768, quality 12), the XIAO selected, updates from
+  the releases of this fork;
+- settings kept when you update from the earlier fork version 1.1.2-c1;
+- a reproducible build: exact libraries in `libraries/`, a build script, compiled binaries.
 
-<a name="flash_fw"></a>
-## How to flash binary files to ESP32-cam board from Linux/MAC/Windows
+**What comes from the official 1.1.4** (not changed here): the link to Prusa Connect, which can
+change the resolution, quality, rotation, upload interval, camera name and log level, and restart
+the camera; Wi-Fi with hidden networks and Wi-Fi Enterprise; the sensor detection and the list of
+resolutions for each sensor; the web interface; the firmware update from file or from the cloud.
 
-Uploading a precompiled version of the firmware to the MCU is possible from either Linux or Windows OS. Since different boards use various processors and modules, it is not possible to create a single universal guide. Therefore, it is necessary to select the board you are using and then refer to the documentation on how to upload the firmware to it. Here is list with currently [supported boards](#supported_boards).
+---
 
-<a name="browser_flash"></a>
-## How to flash using Chrome
-It is also possible to flash firmware using ESP Tool on a WEB browser https://espressif.github.io/esptool-js/
+## Contents
 
-**This option is currently not supported on the Ai Thinker ESP32-cam board version.**
+- [Quick start](#quick-start)
+- [The board: XIAO ESP32-S3 Sense](#board)
+- [How to flash the firmware](#flash)
+- [First setup](#first-setup)
+- [Thermal guard and mounting in the Core One](#thermal-guard)
+- [Camera sensors and focus](#camera-sensors)
+- [Home Assistant](#home-assistant)
+- [Firmware update](#firmware-update)
+- [Troubleshooting](#troubleshooting)
+- [Known limitations](#known-limitations)
+- [Version history](#version-history)
 
-Ensure that you set the correct baud rate from the documentation for the board you are using (921600). Select the serial port your board is connected to.  You can then click "Add File" and select each .bin file for your board.  Make sure that you input the **correct Flash Address** from the documentation from your board.  For the initial flash, click "Erase Flash", and when that is complete, click "Program."  See below for a screenshot of how to configure ESP Tool for the Freenove Wrover board.
+More documentation:
+- [How it works](doc/HOW_IT_WORKS.md): what each change does and why
+- [Development](doc/DEVELOPMENT.md): how to compile, the changed files, bringing in a new official version
+- The official [README of version 1.1.4](https://github.com/prusa3d/Prusa-Firmware-ESP32-Cam/blob/v1.1.4/README.md):
+  service AP, status LED, factory reset, serial console, web API, debug logs
 
-<img src="doc/ESPToolConnect.jpg" width=50% height=50%>
+---
 
-<img src="doc/ESPTool.png" width=50% height=50%>
+<a name="quick-start"></a>
+## Quick start
 
-<img src="doc/ESPToolFinish.jpg" width=50% height=50%>
+1. Download `ESP32_PrusaConnectCam.ino.merged.bin` from the [latest release](https://github.com/amorim1005/Prusa-Firmware-XIAO-ESP32-S3-Sense-Webcam-Core-One/releases/latest) and flash it
+   at address 0x0 from the browser, Chrome or Edge ([how to flash](#flash)).
+2. Connect to the Wi-Fi network `ESP32_camera_...` (password `12345678`), open
+   <http://192.168.0.1> and set up your Wi-Fi.
+3. Create the camera in Prusa Connect and paste its token on the **Camera** page
+   **within 15 minutes** ([first setup](#first-setup)).
 
-<a name="arduino_lib"></a>
-## How to compile software in the Arduino IDE
+Already on version 1.1.2-c1 of this fork? Install `XIAO_ESP32S3.bin` from the System page instead:
+your settings stay ([firmware update](#firmware-update)).
 
-The software can be compiled and uploaded to the MCU. Software compilation was done in Arduino IDE. To ensure proper functionality, it is necessary to install support for ESP32 boards into Arduino IDE, as well as several other libraries.
+---
 
-As a first step we need to install support for **ESP32 boards**.
+<a name="board"></a>
+## The board: XIAO ESP32-S3 Sense
 
-**File** -> **Preferences** -> **Additional boards managers URLs**
+The camera is two small boards joined by a board-to-board connector: the **XIAO ESP32-S3**
+(processor, 8 MB flash, 8 MB PSRAM, USB-C, Wi-Fi antenna connector, **R** reset and **B** boot
+buttons, orange status LED) and the **Sense** expansion board (camera connector and micro SD card
+slot). If the camera or the SD card is not detected, the two boards are usually not pressed
+together well at the connector.
 
- ```
- https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
- ```
+<img src="doc/XIAO_ESP32S3/boards.jpg" width=35%> <img src="doc/XIAO_ESP32S3/desription.png" width=50%>
 
-then go to **Tools** -> **Board** -> **Boards Manager...** and install module **ESP32** by **Espressif Systems**.
+**Camera module.** The standard module sees about 66°. In the Core One the camera is close to the
+bed, so a **wide-angle module (120° or 160°)** with the same connector shows the whole bed.
 
-The next step is to install the necessary libraries. Go to **Sketch** -> **Include Library** -> **Manage Libraries...** or you can use **Ctrl+Shift+I**. Here you can search for the necessary libraries and install them. 
+| Pin | Use |
+|---|---|
+| GPIO2 (D1) | Factory reset: connect to GND during the start |
+| GPIO21 (orange LED) | Status LED |
+| GPIO7, GPIO8, GPIO9 (D8, D9, D10) | Micro SD card |
 
-For the installation of the **ESPAsyncWebServer** and **AsyncTCP** libraries, it is necessary to download the **ZIP** archive from the official **GIT** repository, and then import it using **Sketch** -> **Include Library** -> **Add .ZIP Library ...**.
+Power: 5 V over USB-C, from a supply rated for 2 A. More pictures, pinout and schematics:
+[board documentation](doc/XIAO_ESP32S3/README.md).
 
-You should now be able to build the firmware and upload it to the board. Each board requires a different Arduino IDE configuration. Therefore, it is necessary to select the board from the [supported boards](#supported_boards) and read the documentation on how to build and upload the firmware.
+---
 
-**For each specific board type, it's necessary** to update the file called **mcu_cfg.h**. Below **line 16** you can find several definitions that specify the version of the board for which the software will be compiled. It is necessary to enable the version of the board that will be used:
+<a name="flash"></a>
+## How to flash the firmware
 
-```c
-#define AI_THINKER_ESP32_CAM            false
-#define ESP32_WROVER_DEV                true
-#define CAMERA_MODEL_ESP32_S3_DEV_CAM   false
-#define CAMERA_MODEL_ESP32_S3_EYE_2_2   false
-#define CAMERA_MODEL_XIAO_ESP32_S3_CAM  false
-#define CAMERA_MODEL_ESP32_S3_CAM       false
-#define ESP32_S3_WROOM_FREENOVE         false
-#define M5STACK_TIMERCAMERA             false
-#define ESP32_M5_UNIT_CAMS3             false
+The easiest way needs only a **browser**: nothing to install and nothing to compile.
+
+1. **Download** `ESP32_PrusaConnectCam.ino.merged.bin` from the
+   **[latest release](https://github.com/amorim1005/Prusa-Firmware-XIAO-ESP32-S3-Sense-Webcam-Core-One/releases/latest)**
+   (the release also has a `SHA256SUMS.txt` to check the download).
+2. **Connect** the XIAO to the computer with a USB-C **data** cable (some cables only charge).
+   **No port appears?** Try another cable, or hold the **B** (boot) button, plug in the cable and
+   release the button.
+3. Open <https://espressif.github.io/esptool-js/> in **Chrome or Edge** (Firefox and Safari cannot
+   access USB ports).
+4. Leave **WebUSB (CH340)** off, **Baudrate** 921600, press **Connect** and choose the XIAO's port.
+5. In the file table, change **Flash Address** from `0x1000` to **`0x0`** (with `0x1000` the camera
+   does not start) and choose the `merged.bin` file.
+6. Press **Program** and wait for 100 %. The camera restarts by itself (if not, press **R**).
+
+The `merged.bin` file writes the whole flash, so the settings go back to the factory settings.
+Later updates are easier: see [firmware update](#firmware-update).
+
+<details>
+<summary>With esptool, and the files of a release</summary>
+
+```bash
+esptool.py --chip esp32s3 -p /dev/ttyACM0 -b 921600 --before default_reset --after hard_reset \
+  write_flash --flash_mode qio --flash_size 8MB --flash_freq 80m \
+  0x0 ESP32_PrusaConnectCam.ino.bootloader.bin \
+  0x8000 ESP32_PrusaConnectCam.ino.partitions.bin \
+  0x10000 ESP32_PrusaConnectCam.ino.bin
 ```
+Add `--erase-all` after `write_flash` to start from the factory settings.
 
-<a name="prusa_connect"></a>
-## How to connect camera board to Prusa Connect
+| File | Address | Use |
+|---|---|---|
+| `ESP32_PrusaConnectCam.ino.merged.bin` | 0x0 | USB, everything in one file |
+| `ESP32_PrusaConnectCam.ino.bootloader.bin` | 0x0 | USB |
+| `ESP32_PrusaConnectCam.ino.partitions.bin` | 0x8000 | USB |
+| `ESP32_PrusaConnectCam.ino.bin` | 0x10000 | USB |
+| `XIAO_ESP32S3.bin` | – | Update from file on the System page (the same as `.ino.bin`) |
 
-- Go to the **Prusa Connect** webpage [https://connect.prusa3D.com](https://connect.prusa3D.com).
-- Log in.
-- Select a printer you wish to use the camera for.
-- Navigate to the **Camera** tab.
-- Click **Add new other camera**.
-- **A new camera will appear** in the list. Here, you can give the camera a name.
-- This is the most important part: Copy the **TOKEN** for the given camera and save it for later use.
+</details>
 
-<img src="doc/connect_1.jpg" width=50% height=50%>
-<img src="doc/connect_2.jpg" width=50% height=50%>
+---
 
-- Connect the Cam to the **USB Power supply**.
-- After a brief moment, the camera will start in a **Wi-Fi AP mode**. Essentially, it starts its own Wi-Fi network. The network name (SSID) is **ESP32_camera_UID**, where **UID** is the first three numbers from the **MCU ID**.
-- Find the camera in the Wi-Fi list on your computer.
-- Enter the default password: **12345678** and connect to it. After establishing a successful connection, your computer might complain about having "No Internet" on the given network. That is OK.
-- Open up a new web browser.
-- Enter [http://192.168.0.1](http://192.168.0.1) as the URL. Alternatively, you can also try to use the http://prusa-esp32cam.local hostname (mDNS) instead of the IP address.
-- The camera's configuration interface should appear.
-- In the **Wi-Fi configuration tab** it's necessary to set the SSID of the WiFi network and the password of the WiFi network to which the camera should connect in order to be able to upload images to Prusa Connect. Make sure to click the **Save & Connect** button when you're done.
+<a name="first-setup"></a>
+## First setup
 
-<img src="doc/connect_4.jpg" width=50% height=50%>
+> **Follow this order:** first the camera's Wi-Fi, and only then create the camera in Prusa
+> Connect, so you do not miss the token's 15-minute window.
 
-- In the **Camera configuration tab**, insert the **Token** you have obtained earlier into the marked field. Click **Save**. Wait until the token has been saved successfully.
+1. After flashing, the camera creates the Wi-Fi network **`ESP32_camera_` followed by numbers**,
+   password **`12345678`**. Your computer may complain about "No Internet": that is normal.
+2. Connect to it and open <http://192.168.0.1> (or `http://prusa-esp32cam.local`).
+3. **Wi-Fi** page: choose your network, enter the password, press **Save & Connect**.
+4. In **Prusa Connect** (<https://connect.prusa3d.com>): open your Core One, **Camera → Add new
+   other camera**, and copy the **token**.
+5. **Within 15 minutes**, paste the token on the camera's **Camera** page and press **Save**.
+6. The first photo appears in Prusa Connect within a few seconds. From now on you can also change
+   the resolution, quality, upload interval and camera name from Prusa Connect.
+7. **Recommended:** **Authentication** page, enable the login with your own password (default
+   `admin` / `admin`). It protects the stream too.
 
-<img src="doc/connect_3.jpg" width=50% height=50%>
+**Remove the protective film from the lens.** New camera modules have a transparent film on the
+lens, which makes the image blurry.
 
-In this same tab you should also configure a few image settings:
-- Set up the **resolution**. This will improve the image quality significantly, as the resolution is set to the lowest possible by default. The list offers only the resolutions supported by the camera sensor of your board.
-- Set up the **Trigger interval** and click **Save**.
-- Clicking **Refresh snapshot** will refresh the image you see on the page.
-- We should now have completed setting up the camera.
+<img src="doc/cam_prot_film.jpg" width=40% height=40%>
 
-While we are on the ESP camera's configuration page, let's take a quick look at the other options it offers:
-- Camera configuration tab contains
-  - Camera cip settings
-  - Authentication token setting
-  - Camera flash settings
-- Wi-Fi configuration tab contains
-  - Setting the wifi network to which the camera can connect
-  - The possibility of turning off the service AP
-  - Option to set static IP addresses for WiFi networks to which the camera connects
-  - Wi-Fi Enterprise (WPA2-Enterprise, PEAP-MSCHAPv2, without certificate). **Experimental, not tested yet**
-- On the **Authentication** tab, you can set a password to access the configuration page. Default login is admin:admin.
-- The **System tab** provides several advanced options such as:
-  - Setting a Hostname (mDNS record) for easier future access to the configuration page over the local network.
-  - For a manual firmware update, select the firmware file for your board (for example **ESP32_PrusaConnectCam.ino.bin** for Ai-Thinker ESP32-cam, the file name is in the documentation of each board) and click **Update from File**. Afterwards, reboot the camera.
-  - Update from cloud. To check for firmware updates, select **Check Update from cloud**. If a newer version is available, click **Update from cloud**. Note that the camera has to be connected to the Internet, before using these functions. **The update from the cloud does not work in the versions 1.1.x**, update from these versions manually with the file, see [Troubleshooting](#issue).
-  - Setting **log level** and getting logs from the camera. To get the logs, it is necessary to have a micro SD card formatted to **FAT32** inserted in the camera!
-  - Check the status of uploading the image to Prusa Connect using the **PrusaConnect Status:** variable.
+---
 
-**Interesting improvements.** There is a protective film on the camera module. The protective film needs to be removed from the lens.
+<a name="thermal-guard"></a>
+## Thermal guard and mounting in the Core One
 
-<img src="doc/cam_prot_film.jpg" width=50% height=50%>
+The XIAO ESP32-S3 is tiny and gets hot. Inside the enclosed Core One, with a heated chamber, Wi-Fi
+and the stream running, the chip can overheat: noisy images, unstable Wi-Fi, restarts or damage.
 
-The second problem is that the camera module is not usually attached to the micro SD card slot. Therefore, the camera module overheats. This can permanently damage the camera module. If the quality of the camera module decreases, the resulting image starts to have a purple tint. Therefore, it is necessary to attach the camera module to the micro SD card socket with double-sided tape. Ideally, with double-sided thermal tape.
+The camera reads the chip's internal temperature about every 30 s (an average of the readings,
+so one noisy reading does not switch anything) and:
 
-<img src="doc/cam_thermal.jpg" width=50% height=50%>
+| Chip temperature | What happens |
+|---|---|
+| below 80 °C | Normal |
+| **≥ 80 °C** | The stream slows down to **1 frame per second** (normal again at 75 °C) |
+| **≥ 88 °C** | The **stream is stopped** (a new stream gets the answer "too hot"), and photos to Prusa Connect are sent **at most once a minute** (normal again at 80 °C) |
 
-<a name="service_ap"></a>
-## Service AP
+The **System** page shows the temperature, with "hot" or "TOO HOT" while a level is active.
+This is the chip's internal temperature, much higher than the air around it. The firmware reads
+the sensor in its 20–100 °C range (the usual Arduino function stops at 80 °C). The limits are in
+`mcu_cfg.h` (`THERMAL_...`).
 
-> [!NOTE]
-> If you're facing any issues with the **AP mode** and/or are familiar with a serial console like screen/minicom/..., try the serial interface.
+**Mounting:**
+- If possible, mount the camera **outside the heated chamber** (through the door or the glass), or
+  where the air moves.
+- Stick a **small aluminium heatsink** on the back of the XIAO.
+- The Core One's steel frame blocks Wi-Fi: place the **external antenna outside** the frame.
 
-After powering on and booting up the camera, it enters **AP mode**, which serves as a configuration mode for the camera. Essentially, it starts its own Wi-Fi network. The network name (SSID) is **ESP32_camera_UID**, where **UID** is the first three numbers from the **MCU ID**, serving as a unique identifier for the camera. The password for connecting to the AP is **12345678**. The camera's IP address is **192.168.0.1**. To configure the camera via **AP mode**, you need to connect to this IP address using a web browser: **http://192.168.0.1**. Alternatively, you can also use the **http://prusa-esp32cam.local** hostname (**mDNS**) instead of the IP address.
+---
 
-After establishing a successful connection, your computer might display a "**No Internet**" warning for the given network. **This is normal**.
+<a name="camera-sensors"></a>
+## Camera sensors and focus
 
-If you have set up a Wi-Fi network name (SSID) and password in the camera for it to connect to, then upon powering on, the camera will automatically connect to the configured Wi-Fi network and simultaneously activate AP mode for **5 minutes**. AP mode is always enabled after powering on and booting up the camera for **5 minutes**. The service Wi-Fi AP **automatically deactivates** itself after **5 minutes** following each camera startup if no device is connected to the camera.
+Seeed has shipped the XIAO ESP32-S3 Sense with three sensors: the OV2640 (discontinued), the
+OV3660, and now the OV5640 with autofocus. All three use the same connector and pins, and the
+firmware detects the sensor by itself: the **Camera** page shows it, and the resolution list has
+only the sizes your sensor supports.
 
-Service AP is for the first camera configuration. If the camera is connected to a WiFi network, it is possible to configure it from the local network.
+| Sensor | Max. resolution | Focus |
+|---|---|---|
+| OV2640 | 1600×1200 | Fixed lens |
+| OV3660 | 2048×1536 | Fixed lens |
+| OV5640 | 2592×1944 | **Continuous autofocus** |
 
-When the camera cannot connect to the configured Wi-Fi network (the network is not available or the password is wrong), the service AP stays enabled. After 3 failed attempts, the camera tries to connect every 28 seconds, so that the service AP is easy to find.
+**OV3660 and OV5640 brightness and grain.** The official settings were written for the OV2640.
+On these two sensors this fork limits the automatic gain to **4x** (without the limit the picture
+is very grainy in a dark chamber), and writes the manual exposure and gain only when the automatic
+control is off (otherwise the picture gets dark). If you raised **Brightness** to compensate on an
+older version, set it back to the middle.
 
-<a name="factory_cfg"></a>
-## How to reset configuration to factory settings
-Each version of the [supported boards](#supported_boards) uses a different pin for camera reset. Therefore, it is necessary to refer to the documentation of the specific board to determine which pin is used to reset the camera configuration to factory defaults.
+**OV5640 autofocus.** After every camera start the firmware loads the OmniVision autofocus firmware
+into the OV5640 and starts **continuous autofocus**. The Camera page shows *continuous autofocus*
+with the state (focused, focusing, idle). It uses the library
+[OV5640 Auto Focus for ESP32 Camera](https://github.com/0015/ESP32-OV5640-AF) 0.1.1 (MIT). The
+ESP32 core 4.0.0 has an autofocus interface, but without the OV5640 autofocus firmware, so the
+library is still needed.
 
-The procedure is the same for each board:
-- Ground the pin for camera reset configuration.
-- Connect the power supply.
-- Wait for 10 seconds.
-- An LED will start blinking (refer to the board's documentation).
-- Disconnect the ground from the camera reset configuration pin.
-- The LED will stop blinking.
-- The camera configuration will be reset to factory defaults.
+**Manual focus (OV2640, OV3660).** These lenses are usually focused well. They can be turned by
+hand with a [focus wrench](https://www.printables.com/cs/model/877739-esp32-cam-ov2640-focus-adjustment-wrench),
+a few degrees at a time. **Manual focusing can damage the camera module.**
 
-The configuration can be reset also from the [serial console](#serial_cfg) with the command `resetcfg;`. The camera restarts and resets the configuration during the start, the same as with the reset pin.
+---
 
-<a name="status_led"></a>
-## Status LED
+<a name="home-assistant"></a>
+## Home Assistant
 
-On the board, there is a status LED that provides a visual indicator of the module's current status through blinking at defined intervals. Each [supported board](#supported_boards) has the STATUS LED located in a different place. It is necessary to refer to the documentation to locate the STATUS LED on the board.
+The camera works in Home Assistant as an **MJPEG IP Camera**:
 
-Upon module activation, the LED illuminates. After processor initialization, the LED exhibits different blinking intervals based on the current mode of the module:
+1. In the router, give the camera a **fixed IP address** (DHCP reservation).
+2. Home Assistant: **Settings → Devices & services → Add integration → MJPEG IP Camera**.
+3. Fill in (replace `IP` with the camera address):
 
-- **Service AP Mode only:** The LED blinks every **400 ms**, indicating the module's availability in service AP mode.
-- **Connecting to WiFi AP:** While connecting to a WiFi Access Point, the LED blinks at an interval of **800 ms**.
-- **Connected to WiFi Network:** Upon successful connection to a WiFi network, the LED blinks at an interval of **4000 ms**, signaling a stable connection.
-- **Problematic State:** If an issue or error occurs, the LED accelerates its blinking to every **100 ms**.
+   | Field | Value |
+   |---|---|
+   | MJPEG URL | `http://IP/stream.mjpg` |
+   | Still image URL | `http://IP/saved-photo.jpg` |
+   | Username / Password | the camera login, if you enabled it (the stream now asks for it) |
+   | Verify SSL certificate | off |
 
-The approximate boot time of the device is 15-20 seconds.
+The still image does not heat the camera; the live stream does, see the
+[thermal guard](#thermal-guard).
 
-<a name="logs"></a>
-## Debug logs
+---
 
-It is possible to save debug logs to a microSD card, but the card must be formatted to FAT32. Currently, the maximum tested capacity for a microSD card is 32GB. Debug logs are saved as plain text. A new log file is created for each start of the camera: `SysLog_0000.log`, `SysLog_0001.log`, ... Each file has up to 1 MB, the 100 newest files are kept on the card. The log of the current start can be downloaded from the **System** tab (**Get logs**).
+<a name="firmware-update"></a>
+## Firmware update
 
-- **ESP32-S3 boards:** the microSD card can be inserted and removed while the camera is running. Logging to the card starts automatically when the card is inserted.
-- **ESP32 boards** (Ai-Thinker ESP32-cam, ...): the microSD card is detected only during the start of the camera. Insert the card before powering on the camera, or restart the camera after inserting the card.
+**From file** (System page): choose `XIAO_ESP32S3.bin` from the
+[latest release](https://github.com/amorim1005/Prusa-Firmware-XIAO-ESP32-S3-Sense-Webcam-Core-One/releases/latest)
+and install it over Wi-Fi. The settings stay.
 
-<a name="serial_cfg"></a>
-## Serial console configuration
+**From the cloud** (System page): *Check for Updates* shows the newest release **of this fork**
+(not the official Prusa releases, which would replace this firmware), and *Update from cloud*
+installs it.
 
-It is possible to set the basic camera configuration using the serial console. Serial port settings for communication with the MCU need to be set to **115200 8N1**.
+**From version 1.1.2-c1 of this fork:** update from file with `XIAO_ESP32S3.bin`. Your Wi-Fi,
+token and image settings stay. Version 1.1.2-c1 kept PrusaLink settings in the place where 1.1.4
+keeps Wi-Fi Enterprise, so on the first start Wi-Fi Enterprise is switched off and the upload
+interval is taken over (10 min stays 10 min). PrusaLink, the health section and the Camera
+Service link of 1.1.2-c1 are gone: Prusa Connect now controls the camera itself.
 
-Commands for configuration have a simple syntax:
+**From the official Prusa firmware 1.1.3 or 1.1.4:** the same; if you used Wi-Fi Enterprise,
+enter it again.
 
-|   command    | separator | variable  | termination | line terminator          |
-|--------------|-----------|-----------|-------------|--------------------------|
-| setwifissid  |     :     |   SSID    |     ;       | \n or \r or \n\r or \r\n | 
+---
 
-Currently, available commands are listed in the table below:
-
-| Command           | Description                                                         |
-|-------------------|---------------------------------------------------------------------|
-| setwifissid       | Setting WiFi SSID, where variable SSID is network name              |
-| setwifipass       | Setting WiFi password, where variable PASSWORD is WiFi password     |
-| wificonnect       | Connecting to WiFi network                                          |
-| mcureboot         | Rebooting the MCU                                                   |
-| resetcfg          | Reset the configuration to factory settings and reboot the MCU (the same as the reset pin) |
-| commandslist      | Listing currently supported commands via serial console             |
-| getwifimode       | Print current WiFi mode. STA/AP/AP+STA                              |
-| getwifistastatus  | Print WiFi STA status. Connected/Disconnected/Connecting...         |
-| getwifistaip      | Print IP address for WiFi STA                                       |
-| getserviceapssid  | Print service AP SSID name                                          |
-| setauthtoken      | Set authentication token for Prusa Connect                          |
-| otaupdate         | Start OTA update process                                            |
-| resolution        | Set photo resolution, the variable is the index 0-8 (`commandslist;` prints the list of resolutions) |
-| photoquality      | Set photo quality                                                   |
-| setflash          | Enable/disable LED flash                                            |
-| setlight          | Enable/disable LED light                                            |
-| loglevel          | Set log level. 0=Error, 1=Warning, 2=Info, 3=Verbose                |
-
-The standard command sequence for camera basic settings is
-
-- setwifissid:SSID;
-- setwifipass:PASSWORD;
-- wificonnect;
-- setauthtoken:TOKEN;
-- mcureboot;
-
-<a name="rest"></a>
-## WEB API
-
-The camera offers a web API, allowing several operations to be performed through the web interface:
-
-| Command                   | Description                                      |
-|---------------------------|--------------------------------------------------|
-| http://IP/action_capture  | Capture snapshot                                 |
-| http://IP/action_send     | Capture snapshot, and send to Prusa Connect      |
-| http://IP/light?on        | Light ON                                         |
-| http://IP/light?off       | Light OFF                                        |
-| http://IP/flash?on        | FLASH ON                                         |
-| http://IP/flash?off       | FLASH OFF                                        |
-| http://IP/action_reboot   | Reboot MCU                                       |
-| http://IP/get_logs        | Get logs from micro SD card                      |
-| http://IP/saved-photo.jpg | Get last captured photo                          |
-| http://IP/get_temp        | Get temperature from external sensor             |
-| http://IP/get_hum         | Get humidity from external sensor                |
-
-<a name="stream"></a>
-## Video stream 
-
-The video stream is available at **http://IP/stream.mjpg**.
-
-<a name="man_focus"></a>
-## Manual camera focus
-
-Usually, the camera module is properly focused. However, the camera module can be manually focused. There are several types of lenses for camera modules. I have created several [tools](https://www.printables.com/cs/model/877739-esp32-cam-ov2640-focus-adjustment-wrench) for manually focusing the camera module.
-
-<img src="doc/focus_2.jpg" width=40% height=40%>
-
-First, it is necessary to hold the camera with a holder and then put the wrench on the lens. Next, gently turn the wrench by a couple of degrees, and observe the difference.
-
-**WARNING! Manual focusing can permanently damage the camera module!**
-
-<a name="ext_temp"></a>
-## External temperature sensor 
-
-The software supports an external temperature sensor **DHT22** or **DHT11**. The sensor needs to be connected according to the manual for the specific version of the board. The temperature and humidity are automatically read every 30 seconds once the sensor has been enabled.
-
-<img src="doc/Sensori-DHT11-e-DHT22.jpg" width=40% height=40%>
-
-Information about sensors:
-
-|                   | DHT11        | DHT22            |
-|-------------------|--------------|------------------|
-| Operating voltage | 3-5V         | 3-5V             |
-| Max current       | 2.5 mA       | 2.5mA            |
-| Temperature range | 0-50°C ± 2°C | -40-80°C ± 0.5°C |
-| Humidity range    | 20-80% / 5%  | 0-100% / 2-5%    |
-| Sampling rate     | 1Hz          | 0.5Hz            |
-
-It is necessary to use the **module**, **not the sensor**! The module with the sensor has a **4.7kOhm** resistor soldered onto the PCB, which is necessary for the **one-wire bus** to operate properly. If you use the sensor, it is necessary to connect a 4.7kOhm resistor to the one-wire bus as shown in the schematic below. **The module must be powered with 3.3V VCC, otherwise it may damage the camera board**.
-
-Here is a typical schematic for the DHT22 or DHT11 sensor:
-
-<img src="doc/DHT22-Schematic.png" width=40% height=40%>
-
-<a name="issue"></a>
+<a name="troubleshooting"></a>
 ## Troubleshooting
 
-- A potential issue may arise with connecting to the service AP. If the connection fails and an authentication error occurs, it is necessary to clear the FLASH memory of the processor, and FLASH FW again. This can be done either through the Arduino IDE or using official software.
-- After the initial firmware upload to a new camera, there may be an issue when connecting to the IP address, where the camera prompts for a username and password to access the web page. Even when entering the username "admin" and the password "admin", the login still doesn't work. In such cases, it's necessary to reset the camera configuration to factory settings. The procedure is outlined in the readme file [here](#factory_cfg).
-- If you are getting a 400 return code from Prusa Connect, then you need to create another camera in Prusa Connect and enter a new token into the ESP32 camera.
-- If you are getting a 404 return code from Prusa Connect, it may indicate that the printer is powered off. The printer must be powered on in order for images to be uploaded.
-- **Update from the versions 1.1.x:** the update from the cloud does not work in these versions (GitHub changed the certificate of the server with the release files, the camera reports `HTTP error: connection refused`). Update the camera manually: download the firmware file for your board from the release, open the **System** tab, select the file and click **Update from File**. If the upload stops or ends with an error, reboot the camera and upload the file again. The configuration is kept and the camera stays paired with Prusa Connect.
-- **ESP32-S3 boards with the version 1.1.2** (confirmed on ESP32-S3-EYE 2.2 and ESP32-S3-CAM): with an inserted microSD card, the camera restarts a few seconds after the start. Remove the microSD card before the firmware update, or flash the firmware over USB.
+| Symptom | What to do |
+|---|---|
+| Prusa Connect status **400 / 403** | Create a new camera in Prusa Connect and paste the new token within 15 minutes |
+| Prusa Connect status **404** | The printer is off: Prusa Connect accepts photos only while it is on |
+| The stream answers "too hot" | See the [thermal guard](#thermal-guard) |
+| Camera or SD card not detected | Press the camera board and the processor board together |
+| Purple or noisy image, unstable Wi-Fi | Too hot: see the [thermal guard](#thermal-guard) |
+| `admin` / `admin` does not work after the first flash | Factory reset: GPIO2 to GND during the start, wait for the LED to blink |
+
+More in the official [troubleshooting](https://github.com/prusa3d/Prusa-Firmware-ESP32-Cam/blob/v1.1.4/README.md#troubleshooting).
+
+---
+
+<a name="known-limitations"></a>
+## Known limitations
+
+- **Version 1.1.4-c1 is not tested on a real camera yet.** The OV2640 and the OV5640 autofocus
+  were never tested on a real board.
+- The thermal limits (80 / 88 °C) are an estimate for the chip's internal temperature.
+- Only for the XIAO ESP32-S3 Sense. For other boards use the
+  [original project](https://github.com/prusa3d/Prusa-Firmware-ESP32-Cam).
+
+---
+
+<a name="version-history"></a>
+## Version history
+
+Newest first.
+
+**1.1.4-c1** (2026-12): the fork rebuilt on the official 1.1.4.
+- Everything from the official 1.1.3 and 1.1.4, including the link to Prusa Connect that changes
+  the camera settings from Prusa Connect, and the ESP32 core 4.0.0
+- Kept from 1.1.2-c1: thermal guard, OV3660/OV5640 gain, OV5640 autofocus, Core One factory
+  settings, 4 fixes still missing in the official firmware (the other 7 are fixed there now)
+- Dropped from 1.1.2-c1: Prusa Camera Service link, PrusaLink, health checks, separate stream task
+- Settings kept when updating from 1.1.2-c1
+
+**1.1.2-c1** (2026-11-16): first release, based on the official 1.1.2. Its code is kept in the
+releases of this repository.
+
+---
+
+## License and credits
+
+Original firmware by **Miroslav Pivovarsky** for Prusa Research,
+[prusa3d/Prusa-Firmware-ESP32-Cam](https://github.com/prusa3d/Prusa-Firmware-ESP32-Cam). See
+[LICENSE](LICENSE). The libraries in `libraries/` keep their own licenses (list in
+[Development](doc/DEVELOPMENT.md#compile)).
