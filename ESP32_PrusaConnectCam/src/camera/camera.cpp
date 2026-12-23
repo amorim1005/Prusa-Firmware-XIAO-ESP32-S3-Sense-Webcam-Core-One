@@ -423,10 +423,23 @@ void Camera::ApplyCameraCfg() {
   sensor->set_exposure_ctrl(sensor, exposure_ctrl);   // exposition controll 0 = disable , 1 = enable
   sensor->set_aec2(sensor, aec2);                     // enable exposition controll 0 = disable , 1 = enable
   sensor->set_ae_level(sensor, ae_level);             // automatic exposition level -2 to 2
-  sensor->set_aec_value(sensor, aec_value);           // expozition time - 0 to 1200
+  /* OV3660 and OV5640 (same driver code): a manual exposure written while the automatic exposure is on, or a manual gain written while
+     the automatic gain is on, makes the picture dark. The gain ceiling of these drivers is the raw gain limit and not gainceiling_t,
+     0 = no gain limit change. The manual gain is the real gain, 0 = black: the level 0 - 30 is sent as 1x - 31x.
+     The automatic gain is limited to OV3660_AGC_GAIN_CEILING, without the limit the picture is very grainy in a dark chamber */
+  bool ov3660 = (OV3660_PID == sensor->id.PID) || (OV5640_PID == sensor->id.PID);
+  if ((false == ov3660) || (false == exposure_ctrl)) {
+    sensor->set_aec_value(sensor, aec_value);         // expozition time - 0 to 1200
+  }
   sensor->set_gain_ctrl(sensor, gain_ctrl);           // automatic gain controll 0 = disable , 1 = enable
-  sensor->set_agc_gain(sensor, agc_gain);             // automatic gain controll level 0 to 30
-  sensor->set_gainceiling(sensor, (gainceiling_t)0);  // maximum gain 0 to 6
+  if (false == ov3660) {
+    sensor->set_agc_gain(sensor, agc_gain);           // automatic gain controll level 0 to 30
+    sensor->set_gainceiling(sensor, (gainceiling_t)0);  // maximum gain 0 to 6
+  } else if (true == gain_ctrl) {
+    sensor->set_gainceiling(sensor, (gainceiling_t)OV3660_AGC_GAIN_CEILING);  // OV3660, OV5640: maximum automatic gain
+  } else {
+    sensor->set_agc_gain(sensor, agc_gain + 1);       // OV3660, OV5640: real gain 1x - 31x
+  }
   sensor->set_bpc(sensor, bpc);                       // bad pixel correction 0 = disable , 1 = enable
   sensor->set_wpc(sensor, wpc);                       // white pixel correction 0 = disable , 1 = enable
   sensor->set_raw_gma(sensor, raw_gama);              // raw gama correction 0 = disable , 1 = enable

@@ -79,6 +79,9 @@ extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, v
 #define WEB_PHOTO_COPY_TIMEOUT      2000                    ///< maximum waiting for the copy of the photo for the web server, during capture of the photo [ms]
 #define WEB_APPLY_CFG_DELAY         500                     ///< apply WiFi cfg or restart MCU after the web response is sent [ms]
 
+/* --------------- CAMERA SENSORS  --------------*/
+#define OV3660_AGC_GAIN_CEILING     64                      ///< OV3660, OV5640: maximum automatic gain, raw value, 16 = 1x, 64 = 4x
+
 /* --------------- OTA UPDATE CFG  --------------*/
 #define OTA_UPDATE_API_SERVER       "api.github.com"        ///< OTA update server URL
 #define OTA_RESPONSE_TIMEOUT        10000                   ///< timeout for response from OTA server [ms]
