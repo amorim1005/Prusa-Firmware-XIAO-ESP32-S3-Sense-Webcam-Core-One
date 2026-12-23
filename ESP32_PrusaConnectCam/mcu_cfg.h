@@ -13,18 +13,18 @@
 #define _MCU_CFG_H_
 
 /* ----------------- CAMERA TYPE  ---------------*/
-#define AI_THINKER_ESP32_CAM            true
+#define AI_THINKER_ESP32_CAM            false
 #define ESP32_WROVER_DEV                false
 #define CAMERA_MODEL_ESP32_S3_DEV_CAM   false
 #define CAMERA_MODEL_ESP32_S3_EYE_2_2   false
-#define CAMERA_MODEL_XIAO_ESP32_S3_CAM  false
+#define CAMERA_MODEL_XIAO_ESP32_S3_CAM  true
 #define CAMERA_MODEL_ESP32_S3_CAM       false
 #define ESP32_S3_WROOM_FREENOVE         false
 #define M5STACK_TIMERCAMERA             false
 #define ESP32_M5_UNIT_CAMS3             false
 
 /* ---------------- BASIC MCU CFG  --------------*/
-#define SW_VERSION                  "1.1.4"                 ///< SW version
+#define SW_VERSION                  "1.1.4-c1"                ///< SW version
 #define SW_BUILD_TIME               __DATE__ " " __TIME__   ///< build date and time. Expanded only in var.cpp, the build scripts compile var.cpp in every build
 #define SW_BUILD_MAX_LEN            48                      ///< max length of SW_BUILD incl. NUL
 #define SW_BUILD                    SwBuild                 ///< build: date, time and ELF SHA256, the same in all files. var.cpp, completed in setup()
@@ -81,7 +81,7 @@ extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, v
 /* --------------- OTA UPDATE CFG  --------------*/
 #define OTA_UPDATE_API_SERVER       "api.github.com"        ///< OTA update server URL
 #define OTA_RESPONSE_TIMEOUT        10000                   ///< timeout for response from OTA server [ms]
-#define OTA_UPDATE_API_URL          F("/repos/prusa3d/Prusa-Firmware-ESP32-Cam/releases/latest")  ///< path to file with OTA update
+#define OTA_UPDATE_API_URL          F("/repos/amorim1005/Prusa-Firmware-XIAO-ESP32-S3-Sense-Webcam-Core-One/releases/latest")  ///< path to file with OTA update
 
 /* ---------------- SOCKET.IO CFG  --------------*/
 #define SOCKETIO_SERVER_HOST          "camera-signaling.prusa3d.com"  ///< Socket.IO server. For development a local server, for example "192.168.1.10"
