@@ -74,9 +74,12 @@ ignores the idle interval and the backoff, but not the thermal minimum.
 ## Backoff after Prusa Connect errors
 
 `SendDataToBackend()` marks the upload cycle (info and photo) as a temporary error when the
-connection fails, the upload times out or is incomplete, no HTTP answer comes, or the answer is
-429 or 5xx. After the cycle, `PrusaConnect::UpdateBackoff()` moves one step up in
-`BACKEND_BACKOFF_INTERVALS` (60, 120, 300, 600 s); the first accepted request clears it. Other
+connection fails, no HTTP answer comes, or the answer is 429 or 5xx. A photo upload that times out
+on slow Wi-Fi (a big resolution) does not count, so it does not slow the camera down quietly. After
+the cycle, `PrusaConnect::UpdateBackoff()` moves one step up in `BACKEND_BACKOFF_INTERVALS` (60,
+120, 300, 600 s); an accepted request in the cycle clears it. A requested photo (print start or
+end, *Send snapshot*) stays requested until the photo task really runs, so a short Wi-Fi drop
+does not lose it. PrusaLink is not read during a firmware update. Other
 answers (400, 401, 403, 404) are errors of the token or of the printer state and keep the normal
 interval, as in the official firmware.
 

@@ -178,7 +178,6 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
             BackendReceivedStatus = F("PHOTO SENDING TIMEOUT!");
             log->AddEvent(LogLevel_Error, "ERROR SEND DATA TO SERVER! TIMEOUT! Sent: " + String(sendet_data) + "/" + String(i_data_length) + " bytes");
             client.stop();
-            CycleTemporaryError = true;
             return false;
           }
 
@@ -214,7 +213,6 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
         BackendReceivedStatus = F("INCOMPLETE DATA SEND TO SERVER!");
         log->AddEvent(LogLevel_Error, F("ERROR SEND DATA TO SERVER! INCORRECT DATA LENGTH!"));
         client.stop();
-        CycleTemporaryError = true;
         return false;
       }
       /* sending is limited by PHOTO_SEND_TIMEOUT, reading of the response by HOST_RESPONSE_TIMEOUT */
@@ -376,6 +374,8 @@ void PrusaConnect::TakePictureAndSendToBackend() {
   /* the photo requested from the web page or from the server is sent also with the sending disabled from the server */
   bool upload = (true == SnapshotUploadEnable) || (true == SnapshotUploadRequest);
   SnapshotUploadRequest = false;
+  /* cleared here, not when the interval expires: without Wi-Fi the requested photo waits */
+  UploadRequest = false;
   camera->CapturePhoto();
 
   /* check if photo was captured */
@@ -801,16 +801,16 @@ void PrusaConnect::UpdateBackoff() {
   static const uint16_t backoff[] = BACKEND_BACKOFF_INTERVALS;
   const uint8_t steps = sizeof(backoff) / sizeof(backoff[0]);
 
-  if (true == CycleTemporaryError) {
-    if (BackoffStep < steps) {
-      BackoffStep++;
-    }
-    log->AddEvent(LogLevel_Warning, F("Prusa Connect temporary error, next attempt in [s]: "), String(GetEffectiveInterval()));
-  } else if (true == CycleSuccess) {
+  if (true == CycleSuccess) {
     if (BackoffStep > 0) {
       log->AddEvent(LogLevel_Info, F("Prusa Connect OK, backoff cleared"));
     }
     BackoffStep = 0;
+  } else if (true == CycleTemporaryError) {
+    if (BackoffStep < steps) {
+      BackoffStep++;
+    }
+    log->AddEvent(LogLevel_Warning, F("Prusa Connect temporary error, next attempt in [s]: "), String(GetEffectiveInterval()));
   }
 
   CycleTemporaryError = false;
@@ -840,7 +840,6 @@ bool PrusaConnect::CheckSendingIntervalExpired() {
     interval = THERMAL_THROTTLE_INTERVAL;
   }
   if (SendingIntervalCounter >= interval) {
-    UploadRequest = false;
     ret = true;
   }
 

@@ -1009,7 +1009,9 @@ void Configuration::SavePrusaLinkFactoryCfg() {
 void Configuration::MigratePrusaLinkC112() {
   uint8_t enable = EEPROM.read(EEPROM_ADDR_C112_PRUSALINK_ENABLE);
   String host = LoadString(EEPROM_ADDR_C112_PRUSALINK_HOST, EEPROM_ADDR_PRUSALINK_HOST_LENGTH - 1, true);
-  bool valid = (enable <= 1) && (EEPROM.read(EEPROM_ADDR_C112_PRUSALINK_HOST) < EEPROM_ADDR_PRUSALINK_HOST_LENGTH);
+  /* the length bytes of the user and the password are inside the identity of upstream: 0xFF or a character, not a valid length */
+  bool valid = (enable <= 1) && (EEPROM.read(EEPROM_ADDR_C112_PRUSALINK_USER) < EEPROM_ADDR_PRUSALINK_USER_LENGTH) &&
+               (EEPROM.read(EEPROM_ADDR_C112_PRUSALINK_PASSWORD) < EEPROM_ADDR_PRUSALINK_PASSWORD_LENGTH);
   for (uint16_t i = 0; (i < host.length()) && (true == valid); i++) {
     char c = host.charAt(i);
     valid = isalnum(c) || (c == '.') || (c == '-') || (c == ':');
@@ -1021,6 +1023,12 @@ void Configuration::MigratePrusaLinkC112() {
   }
 
   String user = LoadString(EEPROM_ADDR_C112_PRUSALINK_USER, EEPROM_ADDR_PRUSALINK_USER_LENGTH - 1, true);
+  for (uint16_t i = 0; i < user.length(); i++) {
+    if (!isprint(user.charAt(i))) {
+      SavePrusaLinkFactoryCfg();
+      return;
+    }
+  }
   String password = LoadString(EEPROM_ADDR_C112_PRUSALINK_PASSWORD, EEPROM_ADDR_PRUSALINK_PASSWORD_LENGTH - 1, false);
   Log->AddEvent(LogLevel_Warning, F("PrusaLink settings copied from 1.1.2-c1"));
   SavePrusaLinkEnable(1 == enable);

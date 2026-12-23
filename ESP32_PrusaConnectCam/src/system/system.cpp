@@ -708,7 +708,9 @@ void System_TaskCaptureAndSendPhoto(void *pvParameters) {
     SystemCamera.ProcessCaptureRequest();
 
     /* printer state from PrusaLink: a photo right away when the printer starts or finishes printing */
-    SystemPrusaLink.Loop();
+    if (false == FirmwareUpdate.Processing) {
+      SystemPrusaLink.Loop();
+    }
     if (true == SystemPrusaLink.ConsumeStateChange()) {
       Connect.RequestUpload();
     }

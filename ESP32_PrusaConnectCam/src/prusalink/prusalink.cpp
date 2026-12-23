@@ -60,7 +60,13 @@ void PrusaLink::ClearState() {
   LoginError = false;
   Printing = false;
   StateChanged = false;
-  SetStatus(Enable ? F("Waiting for the first request") : F("Disabled"));
+  if (false == Enable) {
+    SetStatus(F("Disabled"));
+  } else if (GetHost().length() == 0) {
+    SetStatus(F("Printer IP not set"));
+  } else {
+    SetStatus(F("Waiting for the first request"));
+  }
 }
 
 /**

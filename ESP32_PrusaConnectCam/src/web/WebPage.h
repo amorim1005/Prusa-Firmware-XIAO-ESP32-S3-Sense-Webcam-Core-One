@@ -35,7 +35,7 @@ const char index_html[] PROGMEM = R"rawliteral(
 		try { var theme = localStorage.theme; } catch (error) {}
 		document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 	</script>
-	<script src="scripts.js?v=2.5.2" defer></script>
+	<script src="scripts.js?v=2.5.2-c2" defer></script>
 </head>
 <body>
 	<nav>
