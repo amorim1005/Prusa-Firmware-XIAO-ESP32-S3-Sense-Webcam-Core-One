@@ -150,6 +150,13 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
         uint8_t *fbBuf = NULL;
         size_t fbLen = 0;
         if (camera->GetStreamStatus() == true) {
+          /* the stream can start after SendPhotoToBackend() checked the duplicate buffer */
+          if ((camera->GetPhotoFbDuplicate() == NULL) || (camera->GetPhotoFbDuplicate()->buf == NULL)) {
+            BackendReceivedStatus = F("Photo from stream is not available!");
+            log->AddEvent(LogLevel_Error, BackendReceivedStatus);
+            client.stop();
+            return false;
+          }
           /* get duplicate photo buffer from camera */
           fbBuf = camera->GetPhotoFbDuplicate()->buf;
           fbLen = camera->GetPhotoFbDuplicate()->len;
