@@ -195,7 +195,7 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
             sendet_data += client.write(fbBuf, remainder);
           }
         }
-        client.println("\r\n");
+        /* nothing after the photo: Content-Length is the exact size of the body */
 
         /* log message */
         if (SendWithExif) {
