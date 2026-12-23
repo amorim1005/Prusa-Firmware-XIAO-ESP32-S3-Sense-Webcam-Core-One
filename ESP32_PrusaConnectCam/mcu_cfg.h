@@ -91,6 +91,13 @@ extern char SwBuild[SW_BUILD_MAX_LEN];                      ///< build string, v
 #define THERMAL_THROTTLE_INTERVAL   60                      ///< minimum upload interval during throttling [s]
 #define CAMERA_STREAM_HOT_FRAME_INTERVAL 1000               ///< minimum time between stream frames while the MCU is hot (THERMAL_STREAM_SLOW_TEMP), 1 frame/s [ms]
 
+/* ------------------ PRUSALINK  ----------------*/
+#define PRUSALINK_POLL_INTERVAL     10                      ///< interval for reading printer state from PrusaLink [s]
+#define PRUSALINK_RETRY_INTERVAL    60                      ///< interval for reading printer state when the printer does not respond [s]
+#define PRUSALINK_HTTP_TIMEOUT      3000                    ///< PrusaLink HTTP timeout [ms]
+#define PRUSALINK_IDLE_INTERVAL     600                     ///< upload interval when the printer is not printing [s]
+#define PRUSALINK_DEFAULT_USER      "maker"                 ///< default PrusaLink user name on Prusa printers
+
 /* --------------- CAMERA SENSORS  --------------*/
 #define OV3660_AGC_GAIN_CEILING     64                      ///< OV3660, OV5640: maximum automatic gain, raw value, 16 = 1x, 64 = 4x
 
@@ -222,6 +229,10 @@ static_assert((LOGS_MSG_MAX_LEN + 16) <= (LOGS_QUEUE_SIZE / 2), "LOGS_MSG_MAX_LE
 #define FACTORY_CFG_WIFI_EAP_IDENTITY         F("")             ///< WiFi Enterprise anonymous identity
 #define FACTORY_CFG_WIFI_EAP_USERNAME         F("")             ///< WiFi Enterprise username
 #define FACTORY_CFG_WIFI_EAP_PASSWORD         F("")             ///< WiFi Enterprise password
+#define FACTORY_CFG_PRUSALINK_ENABLE          0                 ///< read printer state from PrusaLink and upload often only during printing
+#define FACTORY_CFG_PRUSALINK_HOST            F("")             ///< PrusaLink printer IP address or hostname
+#define FACTORY_CFG_PRUSALINK_USER            F(PRUSALINK_DEFAULT_USER) ///< PrusaLink user name
+#define FACTORY_CFG_PRUSALINK_PASSWORD        F("")             ///< PrusaLink password
 
 /* ---------------- CFG FLAGS  ------------------*/
 #define CFG_WIFI_SETTINGS_SAVED               0x0A              ///< flag saved config
@@ -383,7 +394,26 @@ static_assert((LOGS_MSG_MAX_LEN + 16) <= (LOGS_QUEUE_SIZE / 2), "LOGS_MSG_MAX_LE
 
 #define EEPROM_ADDR_FORK_LAYOUT_START             (EEPROM_ADDR_REFRESH_INTERVAL_U16_START + EEPROM_ADDR_REFRESH_INTERVAL_U16_LENGTH)  ///< Core One fork: settings layout marker
 #define EEPROM_ADDR_FORK_LAYOUT_LENGTH            1
-#define FORK_LAYOUT_VERSION                       1   ///< layout of upstream 1.1.4. Without the marker the camera comes from the fork 1.1.2-c1 (PrusaLink bytes where 1.1.4 has Wi-Fi Enterprise)
+#define FORK_LAYOUT_VERSION                       2   ///< 1 = 1.1.4-c1, 2 = with PrusaLink (1.1.4-c2). Without the marker the camera comes from the fork 1.1.2-c1 (PrusaLink bytes where 1.1.4 has Wi-Fi Enterprise) or from upstream
+#define FORK_LAYOUT_VERSION_C1                    1   ///< layout of 1.1.4-c1: the PrusaLink bytes were not used
+
+#define EEPROM_ADDR_PRUSALINK_ENABLE_START        (EEPROM_ADDR_FORK_LAYOUT_START + EEPROM_ADDR_FORK_LAYOUT_LENGTH)
+#define EEPROM_ADDR_PRUSALINK_ENABLE_LENGTH       1
+
+#define EEPROM_ADDR_PRUSALINK_HOST_START          (EEPROM_ADDR_PRUSALINK_ENABLE_START + EEPROM_ADDR_PRUSALINK_ENABLE_LENGTH)
+#define EEPROM_ADDR_PRUSALINK_HOST_LENGTH         41                                                                                      ///< maximum length 40 + 1 byte for save length
+
+#define EEPROM_ADDR_PRUSALINK_USER_START          (EEPROM_ADDR_PRUSALINK_HOST_START + EEPROM_ADDR_PRUSALINK_HOST_LENGTH)
+#define EEPROM_ADDR_PRUSALINK_USER_LENGTH         21                                                                                      ///< maximum length 20 + 1 byte for save length
+
+#define EEPROM_ADDR_PRUSALINK_PASSWORD_START      (EEPROM_ADDR_PRUSALINK_USER_START + EEPROM_ADDR_PRUSALINK_USER_LENGTH)
+#define EEPROM_ADDR_PRUSALINK_PASSWORD_LENGTH     33                                                                                      ///< maximum length 32 + 1 byte for save length
+
+/* the fork 1.1.2-c1 stored the PrusaLink settings from the address of the Wi-Fi Enterprise enable flag, read once by the migration */
+#define EEPROM_ADDR_C112_PRUSALINK_ENABLE         (EEPROM_ADDR_WIFI_EAP_ENABLE_START)
+#define EEPROM_ADDR_C112_PRUSALINK_HOST           (EEPROM_ADDR_C112_PRUSALINK_ENABLE + EEPROM_ADDR_PRUSALINK_ENABLE_LENGTH)
+#define EEPROM_ADDR_C112_PRUSALINK_USER           (EEPROM_ADDR_C112_PRUSALINK_HOST + EEPROM_ADDR_PRUSALINK_HOST_LENGTH)
+#define EEPROM_ADDR_C112_PRUSALINK_PASSWORD       (EEPROM_ADDR_C112_PRUSALINK_USER + EEPROM_ADDR_PRUSALINK_USER_LENGTH)
 
 #define EEPROM_SIZE (EEPROM_ADDR_REFRESH_INTERVAL_LENGTH + EEPROM_ADDR_FINGERPRINT_LENGTH + EEPROM_ADDR_TOKEN_LENGTH + \
                      EEPROM_ADDR_FRAMESIZE_LENGTH + EEPROM_ADDR_BRIGHTNESS_LENGTH + EEPROM_ADDR_CONTRAST_LENGTH + \
@@ -402,7 +432,9 @@ static_assert((LOGS_MSG_MAX_LEN + 16) <= (LOGS_QUEUE_SIZE / 2), "LOGS_MSG_MAX_LE
                      EEPROM_ADDR_NETWORK_STATIC_DNS_LENGTH + EEPROM_ADDR_IMAGE_ROTATION_LENGTH + EEPROM_ADDR_TIMELAPS_ENABLE_LENGTH + \
                      EEPROM_ADDR_EXT_SENS_ENABLE_LENGTH + EEPROM_ADDR_EXT_SENS_UNIT_LENGTH + EEPROM_ADDR_WIFI_EAP_ENABLE_LENGTH + \
                      EEPROM_ADDR_WIFI_EAP_IDENTITY_LENGTH + EEPROM_ADDR_WIFI_EAP_USERNAME_LENGTH + EEPROM_ADDR_WIFI_EAP_PASSWORD_LENGTH + \
-                     EEPROM_ADDR_REFRESH_INTERVAL_U16_LENGTH + EEPROM_ADDR_FORK_LAYOUT_LENGTH)    ///< how many bits do we need for eeprom memory
+                     EEPROM_ADDR_REFRESH_INTERVAL_U16_LENGTH + EEPROM_ADDR_FORK_LAYOUT_LENGTH + \
+                     EEPROM_ADDR_PRUSALINK_ENABLE_LENGTH + EEPROM_ADDR_PRUSALINK_HOST_LENGTH + EEPROM_ADDR_PRUSALINK_USER_LENGTH + \
+                     EEPROM_ADDR_PRUSALINK_PASSWORD_LENGTH)    ///< how many bits do we need for eeprom memory
 
 #endif
 

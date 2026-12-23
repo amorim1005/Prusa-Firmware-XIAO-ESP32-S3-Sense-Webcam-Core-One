@@ -750,7 +750,30 @@ void PrusaConnect::SetSendingIntervalCounter(uint16_t i_data) {
 
 void PrusaConnect::SetSendingIntervalExpired() {
   SnapshotUploadRequest = true;
-  SendingIntervalCounter = RefreshInterval;
+  UploadRequest = true;
+}
+
+/**
+ * @brief Upload in the next second, if the sending is enabled. The printer started or finished printing (PrusaLink)
+ *
+ * @return none
+ */
+void PrusaConnect::RequestUpload() {
+  UploadRequest = true;
+}
+
+/**
+ * @brief Get the interval for the next upload: the refresh interval, or PRUSALINK_IDLE_INTERVAL when the printer is idle
+ *
+ * @return uint16_t - interval [s]
+ */
+uint16_t PrusaConnect::GetEffectiveInterval() {
+  uint16_t interval = RefreshInterval;
+  if ((true == SystemPrusaLink.GetIdle()) && (interval < PRUSALINK_IDLE_INTERVAL)) {
+    interval = PRUSALINK_IDLE_INTERVAL;
+  }
+
+  return interval;
 }
 
 /**
@@ -770,12 +793,13 @@ uint16_t PrusaConnect::GetSendingIntervalCounter() {
  */
 bool PrusaConnect::CheckSendingIntervalExpired() {
   bool ret = false;
-  /* thermal guard: uploads at least THERMAL_THROTTLE_INTERVAL apart while the MCU is too hot */
-  uint16_t interval = RefreshInterval;
+  /* a requested photo goes now, but the thermal guard keeps uploads at least THERMAL_THROTTLE_INTERVAL apart while the MCU is too hot */
+  uint16_t interval = (true == UploadRequest) ? 0 : GetEffectiveInterval();
   if ((true == McuTemperature.ThermalThrottling) && (interval < THERMAL_THROTTLE_INTERVAL)) {
     interval = THERMAL_THROTTLE_INTERVAL;
   }
   if (SendingIntervalCounter >= interval) {
+    UploadRequest = false;
     ret = true;
   }
 

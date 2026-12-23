@@ -81,6 +81,10 @@ public:
   void SaveWifiEapIdentity(String);
   void SaveWifiEapUsername(String);
   void SaveWifiEapPassword(String);
+  void SavePrusaLinkEnable(bool);
+  void SavePrusaLinkHost(String);
+  void SavePrusaLinkUser(String);
+  void SavePrusaLinkPassword(String);
 
   uint16_t LoadRefreshInterval();
   String LoadToken();
@@ -129,6 +133,10 @@ public:
   String LoadWifiEapIdentity();
   String LoadWifiEapUsername();
   String LoadWifiEapPassword();
+  bool LoadPrusaLinkEnable();
+  String LoadPrusaLinkHost();
+  String LoadPrusaLinkUser();
+  String LoadPrusaLinkPassword();
 
 private:
   Logs *Log;              ///< Pointer to Logs object
@@ -142,6 +150,8 @@ private:
 
   void SaveUint8(uint16_t, uint8_t);
   void MigrateOlderLayout();
+  void MigratePrusaLinkC112();
+  void SavePrusaLinkFactoryCfg();
   void SaveInt8(uint16_t, int8_t);
   void SaveBool(uint16_t, bool);
   void SaveUint16(uint16_t, uint16_t);

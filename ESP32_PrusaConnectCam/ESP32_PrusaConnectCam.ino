@@ -96,6 +96,7 @@ void setup() {
   Server_LoadCfg();
   SystemCamera.LoadCameraCfgFromEeprom();
   Connect.LoadCfgFromEeprom();
+  SystemPrusaLink.LoadCfgFromEeprom();
   SystemWifiMngt.LoadCfgFromEeprom();
 
   /* init WiFi mngt */

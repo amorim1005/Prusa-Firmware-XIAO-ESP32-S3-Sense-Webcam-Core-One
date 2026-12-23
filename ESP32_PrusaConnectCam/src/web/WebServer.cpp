@@ -786,6 +786,47 @@ void Server_InitWebServer_Sets() {
     }
   });
 
+  /* route for PrusaLink cfg: enable, host, user, password. Empty password keeps the saved password, the WEB page never receives it */
+  server.on("/set_prusalink", HTTP_GET | HTTP_POST, [](AsyncWebServerRequest* request) {
+    SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /set_prusalink"));
+    if (Server_CheckBasicAuth(request) == false)
+      return;
+
+    String msg = MSG_SAVE_OK;
+    if (request->hasArg("host")) {
+      String host = request->arg("host");
+      if (host.length() < EEPROM_ADDR_PRUSALINK_HOST_LENGTH) {
+        SystemPrusaLink.SetHost(host);
+      } else {
+        msg = "ERROR! Maximum host length is " + String(EEPROM_ADDR_PRUSALINK_HOST_LENGTH - 1);
+      }
+    }
+
+    if (request->hasArg("user")) {
+      String user = request->arg("user");
+      if (user.length() < EEPROM_ADDR_PRUSALINK_USER_LENGTH) {
+        SystemPrusaLink.SetUser(user);
+      } else {
+        msg = "ERROR! Maximum user name length is " + String(EEPROM_ADDR_PRUSALINK_USER_LENGTH - 1);
+      }
+    }
+
+    if (request->hasArg("password") && (request->arg("password").length() > 0)) {
+      String password = request->arg("password");
+      if (password.length() < EEPROM_ADDR_PRUSALINK_PASSWORD_LENGTH) {
+        SystemPrusaLink.SetPassword(password);
+      } else {
+        msg = "ERROR! Maximum password length is " + String(EEPROM_ADDR_PRUSALINK_PASSWORD_LENGTH - 1);
+      }
+    }
+
+    if (request->hasArg("enable")) {
+      SystemPrusaLink.SetEnable(Server_TransfeStringToBool(request->arg("enable")));
+    }
+
+    request->send(200, F("text/html"), msg.c_str());
+  });
+
   /* route for set prusa connect hostname /set_hostname?hostname=*/
   server.on("/set_hostname", HTTP_GET, [](AsyncWebServerRequest* request) {
     SystemLog.AddEvent(LogLevel_Verbose, F("WEB server: /set_hostname"));
@@ -1225,6 +1266,10 @@ char *Server_GetJsonData() {
   doc_json["framesizes"] = SystemCamera.GetFrameSizeSupported();
   doc_json["cam_full_cfg"] = Server_TranslateBoolToString(SystemCamera.GetFullCfgSupported());
   doc_json["cam_sensor"] = SystemCamera.GetCameraSensorStatus();
+  doc_json["prusalink_enable"] = Server_TranslateBoolToString(SystemPrusaLink.GetEnable());
+  doc_json["prusalink_host"] = SystemPrusaLink.GetHost();
+  doc_json["prusalink_user"] = SystemPrusaLink.GetUser();
+  doc_json["prusalink_status"] = SystemPrusaLink.GetReachable() ? (SystemPrusaLink.GetPrinterState() + (SystemPrusaLink.GetIdle() ? F(", photo every 10 min") : F(", trigger interval"))) : SystemPrusaLink.GetStatus();
   doc_json["brightness"] = String(SystemCamera.GetBrightness());
   doc_json["contrast"] = String(SystemCamera.GetContrast());
   doc_json["saturation"] = String(SystemCamera.GetSaturation());

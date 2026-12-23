@@ -24,6 +24,7 @@
 #include "../system/cfg.h"
 #include "../certificate/Certificate.h"
 #include "../web/WebServer.h"
+#include "../prusalink/prusalink.h"
 #include "connect_types.h"
 
 class WiFiMngt;
@@ -40,6 +41,7 @@ private:
   uint16_t SendingIntervalCounter;                ///< counter for sending interval, represents seconds
   bool SnapshotUploadEnable;                      ///< sending photo to backend enabled. Disabled from the server (Socket.IO), only in RAM, after the start enabled
   bool SnapshotUploadRequest;                     ///< photo requested from the web page or from the server, it is sent also with the disabled sending
+  bool UploadRequest = false;                     ///< upload in the next second: photo requested, or the printer started or finished printing (PrusaLink)
   bool EnableTimelapsPhotoSave;                   ///< flag for saving photo to SD card
   String TimelapsLastFileName;                    ///< last timelaps photo name without the index and suffix
   uint16_t TimelapsFileIndex;                     ///< last index of the timelaps photo with the same name
@@ -97,6 +99,8 @@ public:
   void SetSendingIntervalExpired();
   uint16_t GetSendingIntervalCounter();
   bool CheckSendingIntervalExpired();
+  void RequestUpload();
+  uint16_t GetEffectiveInterval();
 };
 
 extern PrusaConnect Connect;  ///< PrusaConnect object

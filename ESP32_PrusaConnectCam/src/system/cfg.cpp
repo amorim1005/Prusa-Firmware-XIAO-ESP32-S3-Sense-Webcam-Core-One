@@ -44,8 +44,14 @@ void Configuration::Init() {
     SaveUint8(EEPROM_ADDR_FORK_LAYOUT_START, FORK_LAYOUT_VERSION);
   }
 
-  /* settings from an older firmware (fork 1.1.2-c1, upstream 1.1.3 or 1.1.4) */
-  if (EEPROM.read(EEPROM_ADDR_FORK_LAYOUT_START) != FORK_LAYOUT_VERSION) {
+  uint8_t layout = EEPROM.read(EEPROM_ADDR_FORK_LAYOUT_START);
+  if (FORK_LAYOUT_VERSION_C1 == layout) {
+    /* from 1.1.4-c1: only the PrusaLink settings are new */
+    Log->AddEvent(LogLevel_Warning, F("Settings from 1.1.4-c1: PrusaLink settings set to the factory values"));
+    SavePrusaLinkFactoryCfg();
+    SaveUint8(EEPROM_ADDR_FORK_LAYOUT_START, FORK_LAYOUT_VERSION);
+  } else if (layout != FORK_LAYOUT_VERSION) {
+    /* settings from an older firmware (fork 1.1.2-c1, upstream 1.1.3 or 1.1.4) */
     MigrateOlderLayout();
   }
 
@@ -63,6 +69,8 @@ void Configuration::Init() {
 */
 void Configuration::MigrateOlderLayout() {
   Log->AddEvent(LogLevel_Warning, F("Settings from an older firmware: flash, external sensor and Wi-Fi Enterprise reset, refresh interval from the old item"));
+  /* PrusaLink settings of the fork 1.1.2-c1, read before the Wi-Fi Enterprise reset overwrites them */
+  MigratePrusaLinkC112();
   /* 1.1.2-c1 never wrote its reserved bytes of the flash and of the external sensor, after a merged.bin flash they are 0xFF:
      flash on with 65535 ms would hold the frame buffer semaphore longer than the task watchdog */
   SaveCameraFlashEnable(FACTORY_CFG_CAMERA_FLASH_ENABLE);
@@ -221,6 +229,7 @@ void Configuration::DefaultCfg() {
   SaveWifiEapIdentity(FACTORY_CFG_WIFI_EAP_IDENTITY);
   SaveWifiEapUsername(FACTORY_CFG_WIFI_EAP_USERNAME);
   SaveWifiEapPassword(FACTORY_CFG_WIFI_EAP_PASSWORD);
+  SavePrusaLinkFactoryCfg();
   Log->AddEvent(LogLevel_Warning, F("+++++++++++++++++++++++++++"));
 }
 
@@ -980,6 +989,67 @@ void Configuration::SaveWifiEapPassword(String i_data) {
 }
 
 /**
+   @info Save the factory PrusaLink settings
+   @param none
+   @return none
+*/
+void Configuration::SavePrusaLinkFactoryCfg() {
+  SavePrusaLinkEnable(FACTORY_CFG_PRUSALINK_ENABLE);
+  SavePrusaLinkHost(FACTORY_CFG_PRUSALINK_HOST);
+  SavePrusaLinkUser(FACTORY_CFG_PRUSALINK_USER);
+  SavePrusaLinkPassword(FACTORY_CFG_PRUSALINK_PASSWORD);
+}
+
+/**
+   @info Copy the PrusaLink settings of the fork 1.1.2-c1 to the new addresses. Upstream stores Wi-Fi Enterprise there:
+         the settings are copied only when the enable flag is 0 or 1 and the host is empty or looks like a host name or an IP address
+   @param none
+   @return none
+*/
+void Configuration::MigratePrusaLinkC112() {
+  uint8_t enable = EEPROM.read(EEPROM_ADDR_C112_PRUSALINK_ENABLE);
+  String host = LoadString(EEPROM_ADDR_C112_PRUSALINK_HOST, EEPROM_ADDR_PRUSALINK_HOST_LENGTH - 1, true);
+  bool valid = (enable <= 1) && (EEPROM.read(EEPROM_ADDR_C112_PRUSALINK_HOST) < EEPROM_ADDR_PRUSALINK_HOST_LENGTH);
+  for (uint16_t i = 0; (i < host.length()) && (true == valid); i++) {
+    char c = host.charAt(i);
+    valid = isalnum(c) || (c == '.') || (c == '-') || (c == ':');
+  }
+
+  if ((false == valid) || (host.length() == 0)) {
+    SavePrusaLinkFactoryCfg();
+    return;
+  }
+
+  String user = LoadString(EEPROM_ADDR_C112_PRUSALINK_USER, EEPROM_ADDR_PRUSALINK_USER_LENGTH - 1, true);
+  String password = LoadString(EEPROM_ADDR_C112_PRUSALINK_PASSWORD, EEPROM_ADDR_PRUSALINK_PASSWORD_LENGTH - 1, false);
+  Log->AddEvent(LogLevel_Warning, F("PrusaLink settings copied from 1.1.2-c1"));
+  SavePrusaLinkEnable(1 == enable);
+  SavePrusaLinkHost(host);
+  SavePrusaLinkUser((user.length() > 0) ? user : String(PRUSALINK_DEFAULT_USER));
+  SavePrusaLinkPassword(password);
+}
+
+void Configuration::SavePrusaLinkEnable(bool i_data) {
+  Log->AddEvent(LogLevel_Verbose, F("Save PrusaLink enable: "), String(i_data));
+  SaveBool(EEPROM_ADDR_PRUSALINK_ENABLE_START, i_data);
+}
+
+void Configuration::SavePrusaLinkHost(String i_data) {
+  Log->AddEvent(LogLevel_Verbose, F("Save PrusaLink host: "), i_data);
+  SaveString(EEPROM_ADDR_PRUSALINK_HOST_START, EEPROM_ADDR_PRUSALINK_HOST_LENGTH, i_data);
+}
+
+void Configuration::SavePrusaLinkUser(String i_data) {
+  Log->AddEvent(LogLevel_Verbose, F("Save PrusaLink user: "), i_data);
+  SaveString(EEPROM_ADDR_PRUSALINK_USER_START, EEPROM_ADDR_PRUSALINK_USER_LENGTH, i_data);
+}
+
+void Configuration::SavePrusaLinkPassword(String i_data) {
+  Log->AddEvent(LogLevel_Verbose, F("Save PrusaLink password["), String(i_data.length()) + "]"); /* SENSITIVE DATA! */
+  SaveString(EEPROM_ADDR_PRUSALINK_PASSWORD_START, EEPROM_ADDR_PRUSALINK_PASSWORD_LENGTH, i_data);
+}
+
+/**
    @info load refresh interval from eeprom. After the FW update from FW 1.1.3 and older (1 byte interval) is the new item 0xFFFF,
          then the interval from the old 1 byte item is used, or the factory value, and it is saved to the new item
    @param none
@@ -1578,6 +1648,34 @@ String Configuration::LoadWifiEapPassword() {
   String ret = LoadString(EEPROM_ADDR_WIFI_EAP_PASSWORD_START, EEPROM_ADDR_WIFI_EAP_PASSWORD_LENGTH, CONSOLE_VERBOSE_DEBUG);
 
   return ret;
+}
+
+bool Configuration::LoadPrusaLinkEnable() {
+  bool ret = (EEPROM.read(EEPROM_ADDR_PRUSALINK_ENABLE_START) == 1);
+  Log->AddEvent(LogLevel_Info, F("PrusaLink enable: "), String(ret));
+
+  return ret;
+}
+
+String Configuration::LoadPrusaLinkHost() {
+  Log->AddEvent(LogLevel_Info, F("PrusaLink host: "), false);
+  return LoadString(EEPROM_ADDR_PRUSALINK_HOST_START, EEPROM_ADDR_PRUSALINK_HOST_LENGTH - 1, true);
+}
+
+String Configuration::LoadPrusaLinkUser() {
+  Log->AddEvent(LogLevel_Info, F("PrusaLink user: "), false);
+  String ret = LoadString(EEPROM_ADDR_PRUSALINK_USER_START, EEPROM_ADDR_PRUSALINK_USER_LENGTH - 1, true);
+
+  if (ret.length() == 0) {
+    ret = PRUSALINK_DEFAULT_USER;
+  }
+
+  return ret;
+}
+
+String Configuration::LoadPrusaLinkPassword() {
+  Log->AddEvent(LogLevel_Info, F("PrusaLink password: "), false);
+  return LoadString(EEPROM_ADDR_PRUSALINK_PASSWORD_START, EEPROM_ADDR_PRUSALINK_PASSWORD_LENGTH - 1, CONSOLE_VERBOSE_DEBUG);
 }
 
 /* EOF */
