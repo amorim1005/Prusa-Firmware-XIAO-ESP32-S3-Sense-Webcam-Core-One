@@ -109,15 +109,18 @@ Everything else is the official v1.1.4 as it is.
 
 | File | Change |
 |---|---|
-| `ESP32_PrusaConnectCam/mcu_cfg.h` | XIAO selected, `SW_VERSION`, OTA from this fork, Core One factory resolution and quality, `OV3660_AGC_GAIN_CEILING`, `THERMAL_*`, `BACKEND_UNAVAILABLE_WIFI_RECONNECT`, settings layout byte |
-| `src/system/cfg.cpp`, `cfg.h` | Settings kept from 1.1.2-c1 (`MigrateOlderLayout`) |
-| `src/system/system.cpp`, `system.h`, `var.cpp`, `var.h` | Thermal guard: temperature in the 20–100 °C range, average, two states |
-| `src/connect/connect.cpp` | Photo copy checked again before the upload, no bytes after the photo, upload interval during the thermal guard |
-| `src/web/WebServer.cpp` | Login for the stream, stream refused while too hot, temperature text, sensor and autofocus in the JSON |
+| `ESP32_PrusaConnectCam/mcu_cfg.h` | XIAO selected, `SW_VERSION`, OTA from this fork, Core One factory resolution and quality, `OV3660_AGC_GAIN_CEILING`, `THERMAL_*`, `BACKEND_UNAVAILABLE_WIFI_RECONNECT`, `BACKEND_BACKOFF_INTERVALS`, `PRUSALINK_*`, `WEB_WRITE_HEADER_*`, settings layout byte and PrusaLink fields |
+| `src/system/cfg.cpp`, `cfg.h` | Settings kept from 1.1.2-c1 (`MigrateOlderLayout`, `MigratePrusaLinkC112`) and 1.1.4-c1, PrusaLink settings |
+| `src/system/system.cpp`, `system.h`, `var.cpp`, `var.h` | Thermal guard: temperature in the 20–100 °C range, average, two states; PrusaLink loop and backoff update in the photo task |
+| `src/connect/connect.cpp` | Photo copy checked again before the upload, no bytes after the photo, upload interval (thermal guard, PrusaLink idle, backoff after errors) |
+| `src/web/WebServer.cpp` | Login for the stream, stream refused while too hot, temperature text, sensor and autofocus in the JSON, `/set_prusalink`, CSRF header check, POST for the forms |
 | `src/web/WebStream.cpp` | Thermal guard in the stream |
 | `src/wifi/wifi_mngt.cpp`, `wifi_mngt.h` | Wi-Fi reconnect only after a long Prusa Connect outage |
-| `src/camera/camera.cpp`, `camera.h` | OV3660/OV5640 gain, OV5640 autofocus, sensor status |
-| `webpage/page_config.html`, `src/web/WebPage.h` | *Camera sensor* row |
+| `src/camera/camera.cpp`, `camera.h` | OV3660/OV5640 gain, OV5640 autofocus, sensor status, resolutions 2048×1536 and 2592×1944 |
+| `webpage/page_config.html`, `webpage/scripts.js`, `src/web/WebPage.h` | *Camera sensor* row, PrusaLink section, two resolutions, CSRF header and POST |
+| `src/prusalink/` | **New**: PrusaLink reader (from 1.1.2-c1) |
+| `src/socketio/sio_control.cpp`, `sio_control.h`, `src/serial/serial_cfg.cpp` | The two new resolutions |
+| `ESP32_PrusaConnectCam.ino` | Load the PrusaLink settings |
 | `libraries/` | **New**: the exact libraries |
 | `build_xiao.sh` | **New**: build script |
 | `README.md`, `doc/HOW_IT_WORKS.md`, `doc/DEVELOPMENT.md` | Documentation of this fork |

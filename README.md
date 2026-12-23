@@ -9,12 +9,12 @@ This repository is a **fork** of the official firmware
 Miroslav Pivovarsky, **base version v1.1.4**. The original history is kept, and the changes of
 this fork are small commits on top of it, so the next official versions are easy to bring in.
 
-Firmware version: **1.1.4-c1** (see the [version history](#version-history)).
+Firmware version: **1.1.4-c2** (see the [version history](#version-history)).
 The compiled firmware is in the [latest release](https://github.com/amorim1005/Prusa-Firmware-XIAO-ESP32-S3-Sense-Webcam-Core-One/releases/latest).
 
 > **Not tested on a real camera yet.** The earlier version of this fork (1.1.2-c1) was tested on a
-> XIAO ESP32-S3 Sense with the OV3660 during a 2-hour print on a Core One. This version is built on
-> the new official 1.1.4 and still waits for its first test. Read the
+> XIAO ESP32-S3 Sense with the OV3660 during a 2-hour print on a Core One. Versions 1.1.4-c1 and
+> 1.1.4-c2 are built on the new official 1.1.4 and still wait for their first test. Read the
 > [known limitations](#known-limitations).
 
 **What this fork adds to the official 1.1.4:**
@@ -24,6 +24,13 @@ The compiled firmware is in the [latest release](https://github.com/amorim1005/P
 - **OV3660 and OV5640**: automatic gain limited to 4x (much less grain in a dark chamber), manual
   exposure and gain fixed for these sensors;
 - **OV5640 continuous autofocus**, and the detected sensor shown on the Camera page;
+- **PrusaLink** (optional): one photo every 10 minutes while the printer is idle, the normal
+  interval while it prints, and a photo right away when a print starts or ends;
+- resolutions **2048×1536** (OV3660, OV5640) and **2592×1944** (OV5640);
+- a **pause after Prusa Connect errors** (1, 2, 5, then 10 minutes) instead of retrying every
+  interval;
+- **protection against other web sites**: settings change only from the camera's own page, and
+  passwords and the token are not sent in the URL;
 - 4 fixes: the photo upload and the stream no longer use the same copy of the photo at the same time, no extra bytes after the
   photo, the stream asks for the login, the Wi-Fi stays connected while Prusa Connect is down;
 - factory settings for the Core One (1024×768, quality 12), the XIAO selected, updates from
@@ -44,6 +51,7 @@ resolutions for each sensor; the web interface; the firmware update from file or
 - [The board: XIAO ESP32-S3 Sense](#board)
 - [How to flash the firmware](#flash)
 - [First setup](#first-setup)
+- [PrusaLink: fewer photos while the printer is idle](#prusalink)
 - [Thermal guard and mounting in the Core One](#thermal-guard)
 - [Camera sensors and focus](#camera-sensors)
 - [Home Assistant](#home-assistant)
@@ -162,11 +170,33 @@ Add `--erase-all` after `write_flash` to start from the factory settings.
    the resolution, quality, upload interval and camera name from Prusa Connect.
 7. **Recommended:** **Authentication** page, enable the login with your own password (default
    `admin` / `admin`). It protects the stream too.
+8. **Optional, PrusaLink:** on the **Camera** page enter the printer IP, the PrusaLink user
+   (`maker`) and password (on the printer: *Settings → Network → PrusaLink*), press **Save**, then
+   switch **PrusaLink** on. See [PrusaLink](#prusalink).
 
 **Remove the protective film from the lens.** New camera modules have a transparent film on the
 lens, which makes the image blurry.
 
 <img src="doc/cam_prot_film.jpg" width=40% height=40%>
+
+---
+
+<a name="prusalink"></a>
+## PrusaLink: fewer photos while the printer is idle
+
+Prusa Connect asks for a photo every few seconds even when the printer does nothing. With
+**PrusaLink** switched on, the camera reads the printer state on your local network every 10 s
+(`GET /api/v1/status`, digest login) and chooses the upload interval:
+
+| Printer state | Upload interval |
+|---|---|
+| Printing, paused, attention, busy | the normal interval (yours, or the one Prusa Connect sets) |
+| Idle or finished | one photo every **10 minutes** (or your interval, if it is longer) |
+| A print starts or ends | **one photo right away** |
+| Printer off or not reachable, PrusaLink off | the normal interval |
+
+The **Printer state** row on the Camera page shows the last answer. The password is never sent
+back to the web page; leave the field empty to keep the saved one.
 
 ---
 
@@ -204,7 +234,8 @@ the sensor in its 20–100 °C range (the usual Arduino function stops at 80 °C
 Seeed has shipped the XIAO ESP32-S3 Sense with three sensors: the OV2640 (discontinued), the
 OV3660, and now the OV5640 with autofocus. All three use the same connector and pins, and the
 firmware detects the sensor by itself: the **Camera** page shows it, and the resolution list has
-only the sizes your sensor supports.
+only the sizes your sensor supports, up to its maximum resolution. The biggest sizes make big
+photos: the upload takes longer and the live stream is slow.
 
 | Sensor | Max. resolution | Focus |
 |---|---|---|
@@ -264,10 +295,12 @@ and install it over Wi-Fi. The settings stay.
 installs it.
 
 **From version 1.1.2-c1 of this fork:** update from file with `XIAO_ESP32S3.bin`. Your Wi-Fi,
-token and image settings stay. Version 1.1.2-c1 kept PrusaLink settings in the place where 1.1.4
-keeps Wi-Fi Enterprise, so on the first start Wi-Fi Enterprise is switched off and the upload
-interval is taken over (10 min stays 10 min). PrusaLink, the health section and the Camera
+token, image and PrusaLink settings stay. Version 1.1.2-c1 kept PrusaLink settings in the place where 1.1.4
+keeps Wi-Fi Enterprise, so on the first start they are moved, Wi-Fi Enterprise is switched off
+and the upload interval is taken over (10 min stays 10 min). The health section and the Camera
 Service link of 1.1.2-c1 are gone: Prusa Connect now controls the camera itself.
+
+**From version 1.1.4-c1:** all settings stay; PrusaLink starts switched off.
 
 **From the official Prusa firmware 1.1.3 or 1.1.4:** the same; if you used Wi-Fi Enterprise,
 enter it again.
@@ -282,6 +315,8 @@ enter it again.
 | Prusa Connect status **400 / 403** | Create a new camera in Prusa Connect and paste the new token within 15 minutes |
 | Prusa Connect status **404** | The printer is off: Prusa Connect accepts photos only while it is on |
 | The stream answers "too hot" | See the [thermal guard](#thermal-guard) |
+| The upload waits several minutes after an error | Normal: after Prusa Connect errors (no connection, 429, 5xx) the camera waits 1, 2, 5, then 10 minutes. *Send snapshot* sends right away |
+| "Forbidden: changes are accepted only from the camera page" | A script or another site tried to change a setting. Scripts must send the header `X-Requested-With: XMLHttpRequest`; `/light` and `/flash` work without it |
 | Camera or SD card not detected | Press the camera board and the processor board together |
 | Purple or noisy image, unstable Wi-Fi | Too hot: see the [thermal guard](#thermal-guard) |
 | `admin` / `admin` does not work after the first flash | Factory reset: GPIO2 to GND during the start, wait for the LED to blink |
@@ -293,7 +328,7 @@ More in the official [troubleshooting](https://github.com/prusa3d/Prusa-Firmware
 <a name="known-limitations"></a>
 ## Known limitations
 
-- **Version 1.1.4-c1 is not tested on a real camera yet.** The OV2640 and the OV5640 autofocus
+- **Version 1.1.4-c2 is not tested on a real camera yet.** The OV2640 and the OV5640 autofocus
   were never tested on a real board.
 - The thermal limits (80 / 88 °C) are an estimate for the chip's internal temperature.
 - Only for the XIAO ESP32-S3 Sense. For other boards use the
@@ -305,6 +340,13 @@ More in the official [troubleshooting](https://github.com/prusa3d/Prusa-Firmware
 ## Version history
 
 Newest first.
+
+**1.1.4-c2** (2026-12): the best of 1.1.2-c1 back on top of 1.1.4-c1.
+- PrusaLink: 10 min between photos while the printer is idle, a photo when a print starts or ends
+- Resolutions 2048×1536 and 2592×1944 for the sensors that support them
+- Pause after Prusa Connect errors: 1, 2, 5, then 10 minutes
+- Settings change only from the camera page; passwords and the token sent by POST
+- PrusaLink settings of 1.1.2-c1 kept by the update
 
 **1.1.4-c1** (2026-12): the fork rebuilt on the official 1.1.4.
 - Everything from the official 1.1.3 and 1.1.4, including the link to Prusa Connect that changes

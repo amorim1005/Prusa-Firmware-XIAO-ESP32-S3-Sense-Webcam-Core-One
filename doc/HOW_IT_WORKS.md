@@ -26,9 +26,16 @@ and the external sensor bytes reserved and never wrote them. After the external 
 1.1.2-c1 stored the PrusaLink settings and 1.1.4 stores Wi-Fi Enterprise (on/off, identity, user,
 password) and the upload interval as 2 bytes.
 
-This fork adds one byte at the end, `EEPROM_ADDR_FORK_LAYOUT_START`, with the value
-`FORK_LAYOUT_VERSION` (1). On a start without this byte (a camera updated from 1.1.2-c1, or from
-the official 1.1.3/1.1.4):
+This fork adds one byte after the official fields, `EEPROM_ADDR_FORK_LAYOUT_START`, with the value
+`FORK_LAYOUT_VERSION` (2; 1.1.4-c1 wrote 1), followed by the PrusaLink fields (on/off, host 40,
+user 20, password 32 characters). With the value 1 (an update from 1.1.4-c1) only the PrusaLink
+fields get their factory values (off, user `maker`). On a start without this byte (a camera
+updated from 1.1.2-c1, or from the official 1.1.3/1.1.4):
+
+- the PrusaLink settings of 1.1.2-c1 are copied from their old place (the first bytes of the
+  Wi-Fi Enterprise range) to the new fields, if they look valid: on/off is 0 or 1 and the host has
+  only letters, digits, `.`, `-` and `:` (a Wi-Fi Enterprise identity of the official firmware
+  usually has an `@` and is not copied); otherwise PrusaLink gets the factory values;
 
 - the flash (off, 200 ms) and the external sensor (off, °C) get their factory values: after a
   `merged.bin` flash their bytes are 0xFF, which 1.1.4 would read as flash on for 65 s, longer
@@ -41,6 +48,51 @@ the official 1.1.3/1.1.4):
 
 A camera with fresh flash writes the byte together with the factory settings.
 Code: `Configuration::MigrateOlderLayout()` in `src/system/cfg.cpp`.
+
+## PrusaLink and the upload interval
+
+`src/prusalink/prusalink.cpp` is the PrusaLink reader of 1.1.2-c1. The photo task calls
+`SystemPrusaLink.Loop()` every second; every 10 s (60 s while the printer does not answer, so a
+switched-off printer does not block the task with the 3 s timeout every time) it reads
+`GET /api/v1/status` with HTTP digest login (MD5, `qop=auth`) and keeps the printer state.
+Printing, paused, attention and busy count as printing.
+
+`PrusaConnect::GetEffectiveInterval()` (`src/connect/connect.cpp`) is the interval the photo task
+waits:
+
+- the refresh interval (set on the page or by Prusa Connect);
+- at least `PRUSALINK_IDLE_INTERVAL` (600 s) while PrusaLink is on, the printer answers and does
+  not print (`PrusaLink::GetIdle()`);
+- at least the backoff interval after Prusa Connect errors (below).
+
+`CheckSendingIntervalExpired()` also takes the thermal guard minimum of 60 s. A change between
+printing and not printing calls `Connect.RequestUpload()`: the next second sends a photo, if the
+upload is enabled. The *Send snapshot* button and a photo request from Prusa Connect use the same
+flag (and also send while the upload is disabled, as in the official firmware). A requested photo
+ignores the idle interval and the backoff, but not the thermal minimum.
+
+## Backoff after Prusa Connect errors
+
+`SendDataToBackend()` marks the upload cycle (info and photo) as a temporary error when the
+connection fails, the upload times out or is incomplete, no HTTP answer comes, or the answer is
+429 or 5xx. After the cycle, `PrusaConnect::UpdateBackoff()` moves one step up in
+`BACKEND_BACKOFF_INTERVALS` (60, 120, 300, 600 s); the first accepted request clears it. Other
+answers (400, 401, 403, 404) are errors of the token or of the printer state and keep the normal
+interval, as in the official firmware.
+
+## Protection against other web sites (CSRF)
+
+Every route that changes the camera calls `Server_CheckWriteRequest()` (`src/web/WebServer.cpp`):
+the login, then the header `X-Requested-With: XMLHttpRequest`, which `webpage/scripts.js` sends
+with every request. A page of another site cannot add this header to a request to the camera
+without a CORS preflight, which the camera does not answer, so it cannot change settings, start a
+firmware update or reboot the camera while you are logged in. The firmware upload checks the header
+in the data handler, before anything is written to the flash. `/light` and `/flash` stay open, for
+scripts that switch the light.
+
+The forms (Wi-Fi, Wi-Fi Enterprise, network, login, PrusaLink) and the token are sent by POST in
+the request body, so passwords do not end up in the browser history or in proxy logs. Those routes
+read the parameters with `request->arg()`, which finds them in the URL and in the body.
 
 ## Thermal guard
 
