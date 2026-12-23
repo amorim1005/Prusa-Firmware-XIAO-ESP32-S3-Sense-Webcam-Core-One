@@ -149,15 +149,9 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
         bool SendWithExif = false;
         uint8_t *fbBuf = NULL;
         size_t fbLen = 0;
-        if (camera->GetStreamStatus() == true) {
-          /* the stream can start after SendPhotoToBackend() checked the duplicate buffer */
-          if ((camera->GetPhotoFbDuplicate() == NULL) || (camera->GetPhotoFbDuplicate()->buf == NULL)) {
-            BackendReceivedStatus = F("Photo from stream is not available!");
-            log->AddEvent(LogLevel_Error, BackendReceivedStatus);
-            client.stop();
-            return false;
-          }
-          /* get duplicate photo buffer from camera */
+        /* the stream state recorded in SendPhotoToBackend(): the stream can start or stop during the upload */
+        if (true == PhotoFromStream) {
+          /* get duplicate photo buffer from camera. SendPhotoToBackend() checked it, the stream does not change it during the upload */
           fbBuf = camera->GetPhotoFbDuplicate()->buf;
           fbLen = camera->GetPhotoFbDuplicate()->len;
         } else {
@@ -167,7 +161,7 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
         }
 
         /* sending exif data */
-        if ((camera->GetPhotoExifData()->header != NULL) && (camera->GetStreamStatus() == false)) {
+        if ((camera->GetPhotoExifData()->header != NULL) && (false == PhotoFromStream)) {
           SendWithExif = true;
           sendet_data += client.write(camera->GetPhotoExifData()->header, camera->GetPhotoExifData()->len);
           fbBuf += camera->GetPhotoExifData()->offset;
@@ -292,20 +286,27 @@ void PrusaConnect::SendPhotoToBackend() {
   String Photo = "";
   size_t total_len = 0;
 
-  if ((camera->GetPhotoExifData()->header != NULL) && (camera->GetStreamStatus() == false)) {
+  /* the stream must not replace its copy of the photo during the upload. The stream state is read once,
+     the upload sends the photo from the same buffer as total_len */
+  camera->StreamSetSendingPhoto(true);
+  PhotoFromStream = camera->GetStreamStatus();
+
+  if ((camera->GetPhotoExifData()->header != NULL) && (false == PhotoFromStream)) {
     total_len = camera->GetPhotoExifData()->len + camera->GetPhotoFb()->len - camera->GetPhotoExifData()->offset;
-  } else if (camera->GetStreamStatus() == false) {
+  } else if (false == PhotoFromStream) {
     total_len = camera->GetPhotoFb()->len;
   } else {
     /* check duplicate photo buffer from stream */
     if ((camera->GetPhotoFbDuplicate() == NULL) || (camera->GetPhotoFbDuplicate()->buf == NULL)) {
       log->AddEvent(LogLevel_Error, F("Photo from stream is not available. Stop sending to backend!"));
+      camera->StreamSetSendingPhoto(false);
       camera->SetPhotoSending(false);
       return;
     }
     total_len = camera->GetPhotoFbDuplicate()->len;
   }
   SendDataToBackend(&Photo, total_len, F("image/jpg"), F("Photo"), HOST_URL_CAM_PATH, SendPhoto);
+  camera->StreamSetSendingPhoto(false);
   camera->SetPhotoSending(false);
 }
 

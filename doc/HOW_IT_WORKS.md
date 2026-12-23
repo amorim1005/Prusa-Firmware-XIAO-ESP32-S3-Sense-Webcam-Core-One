@@ -12,7 +12,7 @@ token in the log). These 4 are still fixed here:
 
 | Problem | Fix | File |
 |---|---|---|
-| A photo upload with the stream open uses the stream's copy of the photo. If the stream starts after the upload checked the copy, the copy can be missing and the camera crashes | The upload checks the copy again just before it reads it, and stops with an error message | `src/connect/connect.cpp` |
+| A photo upload with the stream open sends the stream's copy of the photo. The upload read the stream state several times, and the stream could replace or free its copy while the upload was still sending it (a crash, or a wrong length) | The upload reads the stream state once, and the stream does not touch its copy until the upload ends. Still open, as in the official firmware: a stream started during an upload without stream gives the photo buffer back to the camera driver | `src/connect/connect.cpp`, `src/camera/camera.cpp` |
 | After the photo, the upload sent `\r\n\r\n` (4 bytes) more than the `Content-Length` | Nothing is sent after the photo | `src/connect/connect.cpp` |
 | `/stream.mjpg` did not ask for the login, every other page did | The stream asks for the login when it is enabled | `src/web/WebServer.cpp` |
 | When Prusa Connect could not be reached, the Wi-Fi was disconnected and connected again, which also cut the local page and the stream | The Wi-Fi is reconnected only after Prusa Connect was unreachable for 10 Wi-Fi checks in a row (about 5 minutes): that can be a broken DNS or a stuck Wi-Fi state | `src/wifi/wifi_mngt.cpp` |
@@ -20,14 +20,19 @@ token in the log). These 4 are still fixed here:
 ## Settings kept from 1.1.2-c1
 
 The settings are stored in the emulated EEPROM, one field after the other. Up to the external
-sensor fields, the layout of 1.1.2-c1 and 1.1.4 is the same (Wi-Fi, token, fingerprint, image
-settings, login, network). After them, 1.1.2-c1 stored the PrusaLink settings and 1.1.4 stores
-Wi-Fi Enterprise (on/off, identity, user, password) and the upload interval as 2 bytes.
+sensor fields, 1.1.2-c1 and 1.1.4 use the same addresses (Wi-Fi, token, fingerprint, image
+settings, login, network). Two small ranges differ: 1.1.2-c1 kept the flash bytes (on/off, time)
+and the external sensor bytes reserved and never wrote them. After the external sensor fields,
+1.1.2-c1 stored the PrusaLink settings and 1.1.4 stores Wi-Fi Enterprise (on/off, identity, user,
+password) and the upload interval as 2 bytes.
 
 This fork adds one byte at the end, `EEPROM_ADDR_FORK_LAYOUT_START`, with the value
 `FORK_LAYOUT_VERSION` (1). On a start without this byte (a camera updated from 1.1.2-c1, or from
 the official 1.1.3/1.1.4):
 
+- the flash (off, 200 ms) and the external sensor (off, °C) get their factory values: after a
+  `merged.bin` flash their bytes are 0xFF, which 1.1.4 would read as flash on for 65 s, longer
+  than the task watchdog;
 - Wi-Fi Enterprise is set to off with empty fields, so PrusaLink bytes are never read as a
   Wi-Fi Enterprise network;
 - the upload interval is taken from the old 1-byte field: 0 (the value 1.1.2-c1 used for 10 min)

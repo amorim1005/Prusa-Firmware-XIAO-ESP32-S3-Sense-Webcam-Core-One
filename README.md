@@ -24,7 +24,7 @@ The compiled firmware is in the [latest release](https://github.com/amorim1005/P
 - **OV3660 and OV5640**: automatic gain limited to 4x (much less grain in a dark chamber), manual
   exposure and gain fixed for these sensors;
 - **OV5640 continuous autofocus**, and the detected sensor shown on the Camera page;
-- 4 fixes: no crash when the stream starts while a photo is being sent, no extra bytes after the
+- 4 fixes: the photo upload and the stream no longer use the same copy of the photo at the same time, no extra bytes after the
   photo, the stream asks for the login, the Wi-Fi stays connected while Prusa Connect is down;
 - factory settings for the Core One (1024×768, quality 12), the XIAO selected, updates from
   the releases of this fork;

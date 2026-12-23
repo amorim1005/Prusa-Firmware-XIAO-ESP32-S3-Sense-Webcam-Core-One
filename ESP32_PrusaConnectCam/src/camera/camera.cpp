@@ -1041,7 +1041,10 @@ void Camera::StreamClearFrameData() {
    @return none
 */
 void Camera::StreamSetSendingPhoto(bool i_data) {
+  /* under the semaphore: the stream replaces its copy of the photo under it. The caller must not hold the semaphore */
+  xSemaphoreTake(frameBufferSemaphore, portMAX_DELAY);
   StreamSendingPhoto = i_data;
+  xSemaphoreGive(frameBufferSemaphore);
 }
 
 /**

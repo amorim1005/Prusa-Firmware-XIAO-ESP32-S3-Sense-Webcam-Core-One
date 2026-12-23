@@ -55,13 +55,20 @@ void Configuration::Init() {
 
 /**
    @info Settings from an older firmware. Wi-Fi, token, fingerprint and the camera settings are at the same address in all of them.
+         1.1.2-c1 kept the bytes of the flash and of the external sensor reserved and never wrote them: they are reset to the factory values.
          The fork 1.1.2-c1 stored PrusaLink settings where 1.1.4 stores Wi-Fi Enterprise and the 2-byte refresh interval:
          Wi-Fi Enterprise is reset to off and the interval is taken from the old 1-byte item (0 = 600 s in the fork 1.1.2-c1)
    @param none
    @return none
 */
 void Configuration::MigrateOlderLayout() {
-  Log->AddEvent(LogLevel_Warning, F("Settings from an older firmware: Wi-Fi Enterprise reset, refresh interval from the old item"));
+  Log->AddEvent(LogLevel_Warning, F("Settings from an older firmware: flash, external sensor and Wi-Fi Enterprise reset, refresh interval from the old item"));
+  /* 1.1.2-c1 never wrote its reserved bytes of the flash and of the external sensor, after a merged.bin flash they are 0xFF:
+     flash on with 65535 ms would hold the frame buffer semaphore longer than the task watchdog */
+  SaveCameraFlashEnable(FACTORY_CFG_CAMERA_FLASH_ENABLE);
+  SaveCameraFlashTime(FACTORY_CFG_CAMERA_FLASH_TIME);
+  SaveExternalTemperatureSensorEnable(FACTORY_CFG_ENABLE_EXT_SENSOR);
+  SaveExternalTemperatureSensorUnit(FACTORY_CFG_EXT_SENSOR_UNIT);
   SaveWifiEapEnable(FACTORY_CFG_WIFI_EAP_ENABLE);
   SaveWifiEapIdentity(FACTORY_CFG_WIFI_EAP_IDENTITY);
   SaveWifiEapUsername(FACTORY_CFG_WIFI_EAP_USERNAME);

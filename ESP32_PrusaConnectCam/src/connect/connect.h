@@ -32,6 +32,7 @@ class Camera;
 
 class PrusaConnect {
 private:
+  bool PhotoFromStream = false;   ///< the photo upload sends the copy of the stream, read once in SendPhotoToBackend()
   uint16_t RefreshInterval;                       ///< interval for sending photo to backend [s]
   String BackendReceivedStatus;                   ///< status of backend response
   BackendAvailabilitStatus BackendAvailability;   ///< status of backend availability
