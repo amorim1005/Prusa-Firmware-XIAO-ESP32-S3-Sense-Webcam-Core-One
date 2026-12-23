@@ -41,10 +41,40 @@ void Configuration::Init() {
     DefaultCfg();
     SaveFirstMcuStartFlag(CFG_FIRST_MCU_START_NAK);
     Log->SetLogLevel(LoadLogLevel());
+    SaveUint8(EEPROM_ADDR_FORK_LAYOUT_START, FORK_LAYOUT_VERSION);
+  }
+
+  /* settings from an older firmware (fork 1.1.2-c1, upstream 1.1.3 or 1.1.4) */
+  if (EEPROM.read(EEPROM_ADDR_FORK_LAYOUT_START) != FORK_LAYOUT_VERSION) {
+    MigrateOlderLayout();
   }
 
   /* set reset pin */
   pinMode(CFG_RESET_PIN, INPUT_PULLUP);
+}
+
+/**
+   @info Settings from an older firmware. Wi-Fi, token, fingerprint and the camera settings are at the same address in all of them.
+         The fork 1.1.2-c1 stored PrusaLink settings where 1.1.4 stores Wi-Fi Enterprise and the 2-byte refresh interval:
+         Wi-Fi Enterprise is reset to off and the interval is taken from the old 1-byte item (0 = 600 s in the fork 1.1.2-c1)
+   @param none
+   @return none
+*/
+void Configuration::MigrateOlderLayout() {
+  Log->AddEvent(LogLevel_Warning, F("Settings from an older firmware: Wi-Fi Enterprise reset, refresh interval from the old item"));
+  SaveWifiEapEnable(FACTORY_CFG_WIFI_EAP_ENABLE);
+  SaveWifiEapIdentity(FACTORY_CFG_WIFI_EAP_IDENTITY);
+  SaveWifiEapUsername(FACTORY_CFG_WIFI_EAP_USERNAME);
+  SaveWifiEapPassword(FACTORY_CFG_WIFI_EAP_PASSWORD);
+
+  uint16_t interval = EEPROM.read(EEPROM_ADDR_REFRESH_INTERVAL_START);
+  if (0 == interval) {
+    interval = REFRESH_INTERVAL_MAX;
+  } else if ((interval < REFRESH_INTERVAL_MIN) || (interval > REFRESH_INTERVAL_MAX)) {
+    interval = FACTORY_CFG_PHOTO_REFRESH_INTERVAL;
+  }
+  SaveRefreshInterval(interval);
+  SaveUint8(EEPROM_ADDR_FORK_LAYOUT_START, FORK_LAYOUT_VERSION);
 }
 
 /**

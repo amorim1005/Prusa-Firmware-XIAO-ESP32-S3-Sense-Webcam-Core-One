@@ -365,6 +365,10 @@ static_assert((LOGS_MSG_MAX_LEN + 16) <= (LOGS_QUEUE_SIZE / 2), "LOGS_MSG_MAX_LE
 #define EEPROM_ADDR_REFRESH_INTERVAL_U16_START    (EEPROM_ADDR_WIFI_EAP_PASSWORD_START + EEPROM_ADDR_WIFI_EAP_PASSWORD_LENGTH)  ///< refresh interval up to REFRESH_INTERVAL_MAX, from FW 1.1.4. After the FW update the value is 0xFFFF (new item)
 #define EEPROM_ADDR_REFRESH_INTERVAL_U16_LENGTH   2                                                                             ///< how long is refresh interval [bytes]
 
+#define EEPROM_ADDR_FORK_LAYOUT_START             (EEPROM_ADDR_REFRESH_INTERVAL_U16_START + EEPROM_ADDR_REFRESH_INTERVAL_U16_LENGTH)  ///< Core One fork: settings layout marker
+#define EEPROM_ADDR_FORK_LAYOUT_LENGTH            1
+#define FORK_LAYOUT_VERSION                       1   ///< layout of upstream 1.1.4. Without the marker the camera comes from the fork 1.1.2-c1 (PrusaLink bytes where 1.1.4 has Wi-Fi Enterprise)
+
 #define EEPROM_SIZE (EEPROM_ADDR_REFRESH_INTERVAL_LENGTH + EEPROM_ADDR_FINGERPRINT_LENGTH + EEPROM_ADDR_TOKEN_LENGTH + \
                      EEPROM_ADDR_FRAMESIZE_LENGTH + EEPROM_ADDR_BRIGHTNESS_LENGTH + EEPROM_ADDR_CONTRAST_LENGTH + \
                      EEPROM_ADDR_SATURATION_LENGTH + EEPROM_ADDR_HMIRROR_LENGTH + EEPROM_ADDR_VFLIP_LENGTH + \
@@ -382,7 +386,7 @@ static_assert((LOGS_MSG_MAX_LEN + 16) <= (LOGS_QUEUE_SIZE / 2), "LOGS_MSG_MAX_LE
                      EEPROM_ADDR_NETWORK_STATIC_DNS_LENGTH + EEPROM_ADDR_IMAGE_ROTATION_LENGTH + EEPROM_ADDR_TIMELAPS_ENABLE_LENGTH + \
                      EEPROM_ADDR_EXT_SENS_ENABLE_LENGTH + EEPROM_ADDR_EXT_SENS_UNIT_LENGTH + EEPROM_ADDR_WIFI_EAP_ENABLE_LENGTH + \
                      EEPROM_ADDR_WIFI_EAP_IDENTITY_LENGTH + EEPROM_ADDR_WIFI_EAP_USERNAME_LENGTH + EEPROM_ADDR_WIFI_EAP_PASSWORD_LENGTH + \
-                     EEPROM_ADDR_REFRESH_INTERVAL_U16_LENGTH)    ///< how many bits do we need for eeprom memory
+                     EEPROM_ADDR_REFRESH_INTERVAL_U16_LENGTH + EEPROM_ADDR_FORK_LAYOUT_LENGTH)    ///< how many bits do we need for eeprom memory
 
 #endif
 

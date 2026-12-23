@@ -141,6 +141,7 @@ private:
   void GetFingerprint();
 
   void SaveUint8(uint16_t, uint8_t);
+  void MigrateOlderLayout();
   void SaveInt8(uint16_t, int8_t);
   void SaveBool(uint16_t, bool);
   void SaveUint16(uint16_t, uint16_t);
