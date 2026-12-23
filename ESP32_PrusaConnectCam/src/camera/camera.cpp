@@ -33,7 +33,7 @@ Camera::Camera(Configuration* i_conf, Logs* i_log, int8_t i_FlashPin) {
   StreamOnOff = false;
   FrameBufferHeld = false;
   MegaCcmSensor = false;
-  FrameSizeSupported = 0x1FF;  /* all frame sizes from the web, until the sensor is detected */
+  FrameSizeSupported = 0x7FF;  /* all frame sizes from the web, until the sensor is detected */
   frameBufferSemaphore = xSemaphoreCreateMutex();
   afMutex = xSemaphoreCreateMutex();
   AutofocusStatus = F("");
@@ -409,6 +409,12 @@ framesize_t Camera::TransformFrameSizeDataType(uint8_t i_data) {
     case 8:
       ret = FRAMESIZE_FHD;
       break;
+    case 9:
+      ret = FRAMESIZE_QXGA;
+      break;
+    case 10:
+      ret = FRAMESIZE_QSXGA;
+      break;
     default:
       ret = FRAMESIZE_QVGA;
       log->AddEvent(LogLevel_Warning, F("Bad frame size. Set default value. "), String(i_data));
@@ -643,7 +649,7 @@ void Camera::GetCameraModel() {
     FrameSizeSupported = (1 << 0) | (1 << 2) | (1 << 6) | (1 << 7) | (1 << 8);
   } else {
     FrameSizeSupported = 0;
-    for (uint8_t i = 0; i <= 8; i++) {
+    for (uint8_t i = 0; i <= 10; i++) {
       if (TransformFrameSizeDataType(i) <= info->max_size) {
         FrameSizeSupported |= (1 << i);
       }
@@ -1514,6 +1520,12 @@ uint16_t Camera::GetFrameSizeWidth() {
     case 8:
       ret = 1920;
       break;
+    case 9:
+      ret = 2048;
+      break;
+    case 10:
+      ret = 2592;
+      break;
     default:
       ret = 320;
       break;
@@ -1566,6 +1578,12 @@ uint16_t Camera::GetFrameSizeHeight() {
       break;
     case 8:
       ret = 1080;
+      break;
+    case 9:
+      ret = 1536;
+      break;
+    case 10:
+      ret = 1944;
       break;
     default:
       ret = 240;

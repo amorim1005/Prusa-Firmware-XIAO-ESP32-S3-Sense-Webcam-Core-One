@@ -205,6 +205,8 @@ const char page_config_html[] PROGMEM = R"rawliteral(
 					<option value="5">1280x1024</option>
 					<option value="6">1600x1200</option>
 					<option value="8">1920x1080</option>
+					<option value="9">2048x1536</option>
+					<option value="10">2592x1944</option>
 				</select> <span class="pc1">pixels</span>
 			</td>
 		</tr>
